@@ -11,7 +11,7 @@ namespace TabTip7
         readonly Action applied;
         readonly CheckBox startOnLogon, hint, hintLarge, alignField;
         readonly ComboBox feedback, shape, tabSide;
-        readonly NumericUpDown speed, decayDelay, decayFade, fontScale, pressFade, kbSlide, tabPeek, tabSlide, tabCollapse;
+        readonly NumericUpDown speed, decayDelay, decayFade, fontScale, pressFade, kbSlide, tabPeek, tabSlide, tabCollapse, tabAutoHide;
         bool resetSize;
 
         public SettingsForm(Action applied)
@@ -66,6 +66,8 @@ namespace TabTip7
             tabPeek = AddNumber(g, "Visible when tucked in:", 0, 200, 0, Settings.GetInt("tabpeek", 5, 0, 200), "px at 100% scaling");
             tabSlide = AddNumber(g, "Slide animation:", 0, 5000, 0, Settings.GetInt("tabslidems", 150, 0, 5000), "ms");
             tabCollapse = AddNumber(g, "Slide back in after a touch:", 0, 600000, 0, Settings.GetInt("tabcollapsedelay", 3000, 0, 600000), "ms");
+
+            tabAutoHide = AddNumber(g, "Hide the tab when idle for:", 0, 600000, 0, Settings.GetInt("tabautohide", 5000, 0, 600000), "ms (0 = never; touch the screen to bring it back)");
 
             var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 6, 0, 0) };
             var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, MinimumSize = new Size(80, 0), AutoSize = true };
@@ -167,6 +169,7 @@ namespace TabTip7
             Settings.Set("tabpeek", Num(tabPeek));
             Settings.Set("tabslidems", Num(tabSlide));
             Settings.Set("tabcollapsedelay", Num(tabCollapse));
+            Settings.Set("tabautohide", Num(tabAutoHide));
             if (resetSize)
             {
                 Settings.Remove("kbwidth");

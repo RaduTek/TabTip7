@@ -246,18 +246,21 @@ namespace TabTip7
         // Touch contacts go to the feedback visuals and to the tab's swipe detection.
         public void ContactDown(int id, Point pt, bool pen)
         {
+            if (tablet != null) tablet.OnActivity();
             feedback.ContactDown(id, pt, pen);
             if (tablet != null) tablet.SwipeDown(id, pt);
         }
 
         public void ContactMove(int id, Point pt, bool pen)
         {
+            if (tablet != null) tablet.OnActivity();
             feedback.ContactMove(id, pt, pen);
             if (tablet != null) tablet.SwipeMove(id, pt);
         }
 
         public void ContactUp(int id, Point pt, bool pen)
         {
+            if (tablet != null) tablet.OnActivity();
             feedback.ContactUp(id, pt, pen);
             if (tablet != null) tablet.SwipeUp(id);
         }

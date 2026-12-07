@@ -17,6 +17,7 @@ namespace TabTip7
         int touchId = -1;
         protected Point Position;
         protected bool Hovering;
+        protected byte Alpha = 255;   // overall window opacity
 
         protected InteractiveLayeredWindow()
         {
@@ -53,7 +54,7 @@ namespace TabTip7
                 g.DrawImage(img, new Rectangle(0, 0, w, h), src.X, src.Y, src.Width, src.Height, GraphicsUnit.Pixel);
             }
             Position = new Point(x, y);
-            surface.PresentLayered(Handle, x, y, 255);
+            surface.PresentLayered(Handle, x, y, Alpha);
         }
 
         public void Show()
@@ -167,8 +168,10 @@ namespace TabTip7
 
         readonly Timer timer;
         double extent, animFrom, animTo;   // 0 = collapsed, 1 = fully out
-        long animStart, collapseAt = long.MaxValue;
-        bool pressed, dragging, expandedAtPress;
+        long animStart, collapseAt = long.MaxValue, fadeStart;
+        double fadeFrom, fadeTo = 255;
+        public int FadeMs = 300;
+        bool pressed, dragging, expandedAtPress, away;
         int pressX, pressY, pressTop;
 
         public EdgeTab()
@@ -181,8 +184,46 @@ namespace TabTip7
 
         public int CenterY { get { return Position.Y + Image.Height / 2; } }
 
+        /// <summary>True while the tab is sliding off screen (or gone) because nothing was touched for a while.</summary>
+        public bool Away { get { return away; } }
+
+        /// <summary>True while the user is interacting with the tab (touching, dragging or hovering over it).</summary>
+        public bool Busy { get { return pressed || dragging || Hovering; } }
+
+        /// <summary>Fades the tab out, then hides its window.</summary>
+        public void SlideAway()
+        {
+            if (away || Busy) return;
+            away = true;
+            collapseAt = long.MaxValue;
+            AnimateTo(0);
+            FadeTo(0);
+        }
+
+        /// <summary>Fades the tab back in (tucked in) after SlideAway.</summary>
+        public void Wake()
+        {
+            if (!away) return;
+            away = false;
+            Layout();
+            Show();
+            timer.Start();
+            AnimateTo(0);
+            FadeTo(255);
+        }
+
+        void FadeTo(double target)
+        {
+            fadeFrom = Alpha;
+            fadeTo = target;
+            fadeStart = Clock.Now;
+        }
+
         public void ShowTab()
         {
+            away = false;
+            Alpha = 255;
+            fadeFrom = fadeTo = 255;
             extent = animFrom = animTo = 0;
             collapseAt = long.MaxValue;
             Layout();
@@ -256,7 +297,7 @@ namespace TabTip7
         void OnTick(object sender, EventArgs e)
         {
             long now = Clock.Now;
-            if (!pressed && !Hovering && now >= collapseAt)
+            if (!away && !pressed && !Hovering && now >= collapseAt)
             {
                 collapseAt = long.MaxValue;
                 AnimateTo(0);
@@ -269,6 +310,13 @@ namespace TabTip7
                 if (t >= 1) extent = animTo;
                 Layout();
             }
+            if (Alpha != fadeTo)
+            {
+                double t = FadeMs <= 0 ? 1 : Math.Min(1.0, (now - fadeStart) / (double)FadeMs);
+                Alpha = (byte)Math.Round(t >= 1 ? fadeTo : fadeFrom + (fadeTo - fadeFrom) * t);
+                Layout();
+            }
+            if (away && Alpha == 0) Hide();   // fully faded out: stop drawing it
         }
 
         protected override void OnHover(bool hovering)

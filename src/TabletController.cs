@@ -18,7 +18,9 @@ namespace TabTip7
         readonly EdgeTab tab;
         readonly HintButton hint;
         readonly SynchronizationContext ui;
-        readonly System.Windows.Forms.Timer slideTimer;
+        readonly System.Windows.Forms.Timer slideTimer, idleTimer;
+        readonly int autoHideMs;      // hide the tab after this long without touch (0 = never)
+        long lastActivity = Clock.Now;
 
         /// <summary>The keyboard's Tools button was pressed; the point is below the button, in screen pixels.</summary>
         public event Action<Point> ToolsRequested;
@@ -71,7 +73,26 @@ namespace TabTip7
             slideTimer = new System.Windows.Forms.Timer { Interval = 15 };
             slideTimer.Tick += OnSlideTick;
 
+            autoHideMs = Settings.GetInt("tabautohide", 5000, 0, 600000);
+            idleTimer = new System.Windows.Forms.Timer { Interval = 250 };
+            idleTimer.Tick += OnIdleTick;
+            if (autoHideMs > 0) idleTimer.Start();
+
             tab.ShowTab();
+        }
+
+        /// <summary>Any touch contact on the screen: bring the tab back if it had slid away.</summary>
+        public void OnActivity()
+        {
+            lastActivity = Clock.Now;
+            tab.Wake();
+        }
+
+        void OnIdleTick(object sender, EventArgs e)
+        {
+            long now = Clock.Now;
+            if (keyboard.Visible || !tab.Visible || tab.Away || tab.Busy) { lastActivity = now; return; }
+            if (now - lastActivity >= autoHideMs) tab.SlideAway();
         }
 
         public bool KeyboardVisible { get { return keyboard.Visible; } }
@@ -300,6 +321,7 @@ namespace TabTip7
         public void Dispose()
         {
             slideTimer.Dispose();
+            idleTimer.Dispose();
             keyboard.Dispose();
             tab.Dispose();
             hint.Dispose();
