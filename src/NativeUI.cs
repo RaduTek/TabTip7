@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
-namespace Win7Tablet
+namespace TabTip7
 {
     /// <summary>Win32 interop for the keyboard, edge tab and hint windows.</summary>
     internal static class NativeUI

@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 
-namespace Win7Tablet
+namespace TabTip7
 {
     /// <summary>
     /// The Windows 7 images (embedded into the exe by build.cmd from the assets folder)

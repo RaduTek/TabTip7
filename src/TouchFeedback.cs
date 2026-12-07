@@ -1,7 +1,7 @@
 using System;
 using System.Drawing;
 
-namespace Win7Tablet
+namespace TabTip7
 {
     internal enum FeedbackStyle { Touch, Pen }
 

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Win7Tablet
+namespace TabTip7
 {
     internal enum KeyKind { Char, Text, Modifier, Caps, Fn, Space, Glyph }
     internal enum KeyGlyph { None, Enter, Up, Down, Left, Right, Win, Menu }

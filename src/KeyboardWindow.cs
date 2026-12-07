@@ -6,7 +6,7 @@ using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace Win7Tablet
+namespace TabTip7
 {
     /// <summary>
     /// The Windows 7 Input Panel keyboard: a resizable glass window that never takes focus, draws

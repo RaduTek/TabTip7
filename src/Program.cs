@@ -7,12 +7,12 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace Win7Tablet
+namespace TabTip7
 {
     internal static class Log
     {
         public static bool Enabled;
-        static readonly string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Win7Tablet.log");
+        static readonly string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TabTip7.log");
 
         public static void Write(string s)
         {
@@ -23,12 +23,12 @@ namespace Win7Tablet
         }
     }
 
-    /// <summary>Settings in HKCU\Software\Win7Tablet (string values).</summary>
+    /// <summary>Settings in HKCU\Software\TabTip7 (string values).</summary>
     internal static class Settings
     {
-        const string KeyPath = @"Software\Win7Tablet";
+        const string KeyPath = @"Software\TabTip7";
         const string RunPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        const string RunName = "Win7Tablet";
+        const string RunName = "TabTip7";
         static readonly Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public static void Load()
@@ -45,10 +45,10 @@ namespace Win7Tablet
             }
         }
 
-        /// <summary>One-time move of an older Win7Tablet.ini into the registry.</summary>
+        /// <summary>One-time move of an older TabTip7.ini into the registry.</summary>
         static void ImportIni()
         {
-            string ini = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Win7Tablet.ini");
+            string ini = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TabTip7.ini");
             if (!File.Exists(ini)) return;
             try
             {
@@ -154,7 +154,7 @@ namespace Win7Tablet
             Application.SetCompatibleTextRenderingDefault(false);
 
             bool first;
-            using (new Mutex(true, "Win7Tablet.SingleInstance", out first))
+            using (new Mutex(true, "TabTip7.SingleInstance", out first))
             {
                 if (!first)
                 {
@@ -186,7 +186,7 @@ namespace Win7Tablet
 
     internal sealed class TrayContext : ApplicationContext, ITouchSink
     {
-        public const string OpenEventName = "Win7Tablet.OpenKeyboard";
+        public const string OpenEventName = "TabTip7.OpenKeyboard";
         readonly EventWaitHandle openEvent;
         readonly RegisteredWaitHandle openWait;
 

@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace Win7Tablet
+namespace TabTip7
 {
     internal interface ITouchSink
     {
@@ -20,7 +20,7 @@ namespace Win7Tablet
         public event Action<IntPtr> Input;
         public event Action DisplayChanged;
 
-        public HostWindow() { CreateHandle(new CreateParams { Caption = "Win7TabletHost" }); }
+        public HostWindow() { CreateHandle(new CreateParams { Caption = "TabTip7Host" }); }
 
         protected override void WndProc(ref Message m)
         {

@@ -3,9 +3,9 @@ using System.Drawing;
 using System.Globalization;
 using System.Windows.Forms;
 
-namespace Win7Tablet
+namespace TabTip7
 {
-    /// <summary>Settings dialog. Values live in HKCU\Software\Win7Tablet.</summary>
+    /// <summary>Settings dialog. Values live in HKCU\Software\TabTip7.</summary>
     internal sealed class SettingsForm : Form
     {
         readonly Action applied;

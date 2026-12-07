@@ -2,7 +2,7 @@ using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 
-namespace Win7Tablet
+namespace TabTip7
 {
     /// <summary>Win32 popup menus (themed like every other menu on the system).</summary>
     internal static class NativeMenu

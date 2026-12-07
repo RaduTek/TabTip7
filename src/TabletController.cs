@@ -4,7 +4,7 @@ using System.Threading;
 using System.Windows.Automation;
 using System.Windows.Forms;
 
-namespace Win7Tablet
+namespace TabTip7
 {
     /// <summary>Owns the keyboard, the edge tab and the text-field hint, and moves between them.</summary>
     internal sealed class TabletController : IDisposable

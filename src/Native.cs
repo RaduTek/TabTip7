@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace Win7Tablet
+namespace TabTip7
 {
     internal static class Native
     {

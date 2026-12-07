@@ -6,7 +6,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
 
-namespace Win7Tablet
+namespace TabTip7
 {
     internal static class Clock
     {

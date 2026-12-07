@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace Win7Tablet
+namespace TabTip7
 {
     /// <summary>
     /// Per-pixel-alpha window that reacts to touch and mouse but never takes focus.
