@@ -54,6 +54,7 @@ namespace TabTip7
                 PosFraction = Settings.GetDouble("tabpos", 0.5, 0, 1),
                 PeekPx = Settings.GetInt("tabpeek", 5, 0, 200),
                 SlideMs = Settings.GetInt("tabslidems", 150, 0, 5000),
+                SwipePx = Settings.GetInt("tabswipedist", 80, 10, 200),
                 CollapseDelayMs = Settings.GetInt("tabcollapsedelay", 3000, 0, 600000)
             };
             tab.Activated += OpenFromTab;
@@ -254,7 +255,7 @@ namespace TabTip7
             int inward = tab.RightSide ? swipeStart.X - pt.X : pt.X - swipeStart.X;
             int vertical = Math.Abs(pt.Y - swipeStart.Y);
             if (vertical > Assets.S(60) && vertical > inward) { swipeId = -1; return; } // moving the tab instead
-            if (inward >= Assets.S(40) && inward > vertical)
+            if (inward >= Assets.S(tab.SwipePx) && inward > vertical)
             {
                 swipeId = -1;
                 OpenFromTab();

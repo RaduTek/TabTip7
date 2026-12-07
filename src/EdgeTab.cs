@@ -161,6 +161,7 @@ namespace TabTip7
         public double PosFraction = 0.5;  // tab center, as a fraction of the work area height
         public int PeekPx = 5;            // tab body visible when collapsed, at 96 DPI (shadow not counted)
         public int SlideMs = 150;
+        public int SwipePx = 80;          // swipe distance that opens the keyboard, at 96 DPI
         public int CollapseDelayMs = 3000;
 
         public event Action Activated;
@@ -342,7 +343,7 @@ namespace TabTip7
             if (!pressed) return;
             int inward = RightSide ? pressX - screen.X : screen.X - pressX;
             int vertical = Math.Abs(screen.Y - pressY);
-            if (!dragging && inward > Assets.S(24) && inward > vertical)
+            if (!dragging && inward > Assets.S(SwipePx) && inward > vertical)
             {
                 // Swipe from the tab into the screen: open the keyboard.
                 pressed = false;

@@ -12,6 +12,7 @@ namespace TabTip7
         readonly CheckBox startOnLogon, hint, hintLarge, alignField;
         readonly ComboBox feedback, shape, tabSide;
         readonly NumericUpDown speed, decayDelay, decayFade, fontScale, pressFade, kbSlide, tabPeek, tabSlide, tabCollapse, tabAutoHide;
+        readonly TrackBar tabSwipe;
         bool resetSize;
 
         public SettingsForm(Action applied)
@@ -67,6 +68,7 @@ namespace TabTip7
             tabSlide = AddNumber(g, "Slide animation:", 0, 5000, 0, Settings.GetInt("tabslidems", 150, 0, 5000), "ms");
             tabCollapse = AddNumber(g, "Slide back in after a touch:", 0, 600000, 0, Settings.GetInt("tabcollapsedelay", 3000, 0, 600000), "ms");
 
+            tabSwipe = AddSlider(g, "Swipe distance to open the keyboard:", 10, 200, Settings.GetInt("tabswipedist", 80, 10, 200), "px at 100% scaling");
             tabAutoHide = AddNumber(g, "Hide the tab when idle for:", 0, 600000, 0, Settings.GetInt("tabautohide", 5000, 0, 600000), "ms (0 = never; touch the screen to bring it back)");
 
             var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 6, 0, 0) };
@@ -149,6 +151,28 @@ namespace TabTip7
             return n;
         }
 
+        static TrackBar AddSlider(TableLayoutPanel g, string label, int min, int max, int value, string unit)
+        {
+            g.Controls.Add(Caption(label));
+            var t = new TrackBar
+            {
+                Minimum = min,
+                Maximum = max,
+                Value = Math.Max(min, Math.Min(max, value)),
+                TickFrequency = 10,
+                SmallChange = 1,
+                LargeChange = 10,
+                Width = 200,
+                AutoSize = false,
+                Height = 32
+            };
+            var text = Caption(t.Value + " " + unit);
+            t.ValueChanged += (s, e) => text.Text = t.Value + " " + unit;
+            g.Controls.Add(t);
+            g.Controls.Add(text);
+            return t;
+        }
+
         static string Num(NumericUpDown n) { return n.Value.ToString(CultureInfo.InvariantCulture); }
 
         void Save()
@@ -169,6 +193,7 @@ namespace TabTip7
             Settings.Set("tabpeek", Num(tabPeek));
             Settings.Set("tabslidems", Num(tabSlide));
             Settings.Set("tabcollapsedelay", Num(tabCollapse));
+            Settings.Set("tabswipedist", tabSwipe.Value.ToString(CultureInfo.InvariantCulture));
             Settings.Set("tabautohide", Num(tabAutoHide));
             if (resetSize)
             {
