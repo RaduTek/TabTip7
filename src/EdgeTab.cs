@@ -31,6 +31,31 @@ namespace TabTip7
             NativeUI.DisableTabletGestures(Handle);
         }
 
+        string blurMask;
+
+        /// <summary>Glass blur behind the window, limited to the opaque part of a mask image (null = no blur).</summary>
+        protected void SetBlurMask(string maskResource)
+        {
+            if (maskResource == blurMask) return;
+            blurMask = maskResource;
+            IntPtr region = IntPtr.Zero;
+            if (maskResource != null)
+            {
+                // Blur is cosmetic: a missing mask must never take the app down.
+                try { region = Assets.MaskRegion(maskResource); }
+                catch (System.IO.FileNotFoundException ex) { Log.Write("Blur mask unavailable: " + ex.Message); maskResource = null; }
+            }
+            var bb = new NativeUI.DWM_BLURBEHIND
+            {
+                dwFlags = NativeUI.DWM_BB_ENABLE | NativeUI.DWM_BB_BLURREGION,
+                fEnable = maskResource != null,
+                hRgnBlur = region
+            };
+            int hr = NativeUI.DwmEnableBlurBehindWindow(Handle, ref bb);
+            if (region != IntPtr.Zero) Native.DeleteObject(region);
+            if (hr != 0) Log.Write("DwmEnableBlurBehindWindow failed: 0x" + hr.ToString("X"));
+        }
+
         public bool Visible { get { return NativeUI.IsWindowVisible(Handle); } }
 
         public Rectangle Bounds
@@ -266,6 +291,7 @@ namespace TabTip7
             Bitmap img = Image;
             Rectangle wa = Screen.PrimaryScreen.WorkingArea;
             int w = img.Width, h = img.Height;
+            SetBlurMask("TipRes_" + ((RightSide ? 50044 : 50034) + Assets.DpiIndex));
             int peek = Math.Min(w, ShadowWidth(img) + Assets.S(PeekPx));
             int visible = peek + (int)Math.Round((w - peek) * extent);
             int x = RightSide ? wa.Right - visible : wa.Left - (w - visible);
@@ -417,6 +443,7 @@ namespace TabTip7
         void Render()
         {
             Bitmap img = Image;
+            SetBlurMask(Pen ? null : "TipRes_" + (50654 + Math.Min(3, Assets.DpiIndex + (Larger ? 1 : 0))));
             Present(img, new Rectangle(0, 0, img.Width, img.Height),
                 center.X - img.Width / 2, center.Y - img.Height / 2, img.Width, img.Height);
         }

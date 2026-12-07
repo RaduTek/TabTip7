@@ -66,6 +66,37 @@ namespace TabTip7
             return b;
         }
 
+        /// <summary>
+        /// GDI region covering the pixels of a mask image that are mostly opaque (where glass blur goes).
+        /// The caller owns the region and must DeleteObject it (DWM keeps its own copy).
+        /// </summary>
+        public static IntPtr MaskRegion(string name)
+        {
+            Bitmap m = Get(name);
+            IntPtr region = NativeUI.CreateRectRgn(0, 0, 0, 0);
+            BitmapData d = m.LockBits(new Rectangle(0, 0, m.Width, m.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                var row = new byte[d.Stride];
+                for (int y = 0; y < m.Height; y++)
+                {
+                    System.Runtime.InteropServices.Marshal.Copy(new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride), row, 0, d.Stride);
+                    int x = 0;
+                    while (x < m.Width)
+                    {
+                        if (row[x * 4 + 3] < 128) { x++; continue; }
+                        int start = x;
+                        while (x < m.Width && row[x * 4 + 3] >= 128) x++;
+                        IntPtr run = NativeUI.CreateRectRgn(start, y, x, y + 1);
+                        NativeUI.CombineRgn(region, region, run, NativeUI.RGN_OR);
+                        Native.DeleteObject(run);
+                    }
+                }
+            }
+            finally { m.UnlockBits(d); }
+            return region;
+        }
+
         /// <summary>TipRes resource that has 4 consecutive IDs, one per DPI.</summary>
         public static Bitmap TipResDpi(int baseId) { return Get("TipRes_" + (baseId + DpiIndex)); }
 
