@@ -179,7 +179,9 @@ namespace TabTip7
                     }
                     overrideStyle = s;
                 }
-                Application.Run(new TrayContext(mouse, overrideStyle));
+                SystemTouchSettings.Disable();
+                try { Application.Run(new TrayContext(mouse, overrideStyle)); }
+                finally { SystemTouchSettings.Restore(); }
             }
         }
     }
