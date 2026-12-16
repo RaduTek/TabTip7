@@ -12,6 +12,8 @@ namespace TabTip7
         void ContactDown(int id, Point pt, bool pen);
         void ContactMove(int id, Point pt, bool pen);
         void ContactUp(int id, Point pt, bool pen);
+        /// <summary>A pen report: whether it hovers above the screen (in range, tip up) and its barrel button is held.</summary>
+        void PenHover(Point pt, bool hovering, bool barrel);
     }
 
     /// <summary>Hidden top-level window that receives WM_INPUT.</summary>
@@ -99,7 +101,7 @@ namespace TabTip7
     {
         const int OK = Native.HIDP_STATUS_SUCCESS;
         const ushort PAGE_GENERIC = 0x01, PAGE_DIGITIZER = 0x0D;
-        const ushort USAGE_X = 0x30, USAGE_Y = 0x31, USAGE_TIP = 0x42, USAGE_CONTACT_ID = 0x51, USAGE_CONTACT_COUNT = 0x54;
+        const ushort USAGE_X = 0x30, USAGE_Y = 0x31, USAGE_TIP = 0x42, USAGE_IN_RANGE = 0x32, USAGE_BARREL = 0x44, USAGE_CONTACT_ID = 0x51, USAGE_CONTACT_COUNT = 0x54;
         const int StaleMs = 1500;
 
         sealed class Slot { public ushort Link; public int XMin, XMax, YMin, YMax; public bool HasId; }
@@ -275,10 +277,15 @@ namespace TabTip7
                 if (Native.HidP_GetUsageValue(Native.HidP_Input, PAGE_GENERIC, s.Link, USAGE_Y, out y, dev.Preparsed, r, len) != OK) continue;
                 if (s.HasId) Native.HidP_GetUsageValue(Native.HidP_Input, PAGE_DIGITIZER, s.Link, USAGE_CONTACT_ID, out id, dev.Preparsed, r, len);
 
-                bool tip = false;
+                bool tip = false, inRange = false, barrel = false;
                 uint n = (uint)usageBuf.Length;
                 if (Native.HidP_GetUsages(Native.HidP_Input, PAGE_DIGITIZER, s.Link, usageBuf, ref n, dev.Preparsed, r, len) == OK)
-                    for (int j = 0; j < n; j++) if (usageBuf[j] == USAGE_TIP) tip = true;
+                    for (int j = 0; j < n; j++)
+                    {
+                        if (usageBuf[j] == USAGE_TIP) tip = true;
+                        else if (usageBuf[j] == USAGE_IN_RANGE) inRange = true;
+                        else if (usageBuf[j] == USAGE_BARREL) barrel = true;
+                    }
 
                 // Hybrid-mode continuation report (count 0): only trust slots that are touching.
                 if (contactCount == 0 && !tip) continue;
@@ -287,6 +294,7 @@ namespace TabTip7
                 double v = (double)((int)y - s.YMin) / Math.Max(1, s.YMax - s.YMin);
                 var pt = ToScreen(Math.Max(0, Math.Min(1, u)), Math.Max(0, Math.Min(1, v)));
                 Update(dev.IsPen ? (int)id + PenIdOffset : (int)id, tip, pt, now, dev.IsPen);
+                if (dev.IsPen) sink.PenHover(pt, inRange && !tip, barrel);
             }
         }
 

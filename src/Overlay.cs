@@ -176,6 +176,13 @@ namespace TabTip7
             if (first) a.Window.Show();
         }
 
+        public void MoveTo(Animation a, Point center)
+        {
+            if (a == null || a.Done || a.Center == center) return;
+            a.Center = center;
+            if (a.Frame >= 0) Redraw(a);
+        }
+
         public void SetAlpha(Animation a, byte alpha)
         {
             if (a == null || a.Done || a.Alpha == alpha) return;

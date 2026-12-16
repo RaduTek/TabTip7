@@ -191,7 +191,7 @@ namespace TabTip7
             Log.Write("---- start");
             Func<string, SpriteStrip> load = n => new SpriteStrip(Assets.Get(n));
             touchSet = new FeedbackSet { Tap = load("Feedback_Touch_Tap"), DoubleTap = load("Feedback_Touch_DoubleTap"), Hold = load("Feedback_Touch_Hold"), HoldDone = load("Feedback_Touch_HoldDone") };
-            penSet = new FeedbackSet { Tap = load("Feedback_Pen_Tap"), DoubleTap = load("Feedback_Pen_DoubleTap"), Hold = load("Feedback_Pen_Hold"), HoldDone = load("Feedback_Pen_HoldDone") };
+            penSet = new FeedbackSet { Tap = load("Feedback_Pen_Tap"), DoubleTap = load("Feedback_Pen_DoubleTap"), Hold = load("Feedback_Pen_Hold"), HoldDone = load("Feedback_Pen_HoldDone"), BarrelHover = load("Feedback_Pen_BarrelHover") };
 
             animator = new Animator();
             feedback = new TouchFeedback(animator, touchSet, penSet);
@@ -249,6 +249,12 @@ namespace TabTip7
             if (tablet != null) tablet.OnActivity(pen);
             feedback.ContactUp(id, pt, pen);
             if (tablet != null) tablet.SwipeUp(id);
+        }
+
+        // Only a real pen hovers, so this is not affected by the pen/touch swap.
+        public void PenHover(Point pt, bool hovering, bool barrel)
+        {
+            feedback.PenHover(pt, hovering, barrel);
         }
 
         /// <summary>(Re)reads settings and rebuilds the keyboard, tab and hint with them.</summary>
@@ -337,6 +343,7 @@ namespace TabTip7
                 foreach (var set in new[] { touchSet, penSet })
                 {
                     set.Tap.Dispose(); set.DoubleTap.Dispose(); set.Hold.Dispose(); set.HoldDone.Dispose();
+                    if (set.BarrelHover != null) set.BarrelHover.Dispose();
                 }
             }
             base.Dispose(disposing);

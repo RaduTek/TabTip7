@@ -6,6 +6,7 @@ namespace TabTip7
     internal sealed class FeedbackSet
     {
         public SpriteStrip Tap, DoubleTap, Hold, HoldDone;
+        public SpriteStrip BarrelHover;   // pen only: ring under the hovering pen while its barrel button is held
     }
 
     /// <summary>
@@ -42,6 +43,9 @@ namespace TabTip7
         long holdDoneTime;
         Animation holdAnim;
         long lastTapTime = long.MinValue / 2;
+        Animation barrelAnim;
+        long lastPenReport;
+        const int PenGoneMs = 250;     // hide the barrel ring if the pen stops reporting (left the screen)
         Point lastTapPt;
 
         public TouchFeedback(Animator anim, FeedbackSet touch, FeedbackSet pen)
@@ -115,9 +119,25 @@ namespace TabTip7
             if (tapped != null) tapped(downPt, primaryPen);
         }
 
+        /// <summary>Shows the barrel ring under a hovering pen while its button is held, following the pen.</summary>
+        public void PenHover(Point pt, bool hovering, bool barrel)
+        {
+            lastPenReport = Clock.Now;
+            if (!hovering || !barrel || pen.BarrelHover == null) { StopBarrel(); return; }
+            if (barrelAnim == null) barrelAnim = anim.Hold(pen.BarrelHover, pt);
+            else anim.MoveTo(barrelAnim, pt);
+        }
+
+        void StopBarrel()
+        {
+            anim.Stop(barrelAnim);
+            barrelAnim = null;
+        }
+
         /// <summary>Called on every animation tick to advance the press-and-hold ring.</summary>
         public void Tick()
         {
+            if (barrelAnim != null && Clock.Now - lastPenReport > PenGoneMs) StopBarrel();
             if (primary < 0 || cancelled) return;
             long now = Clock.Now;
             if (holdDone)
