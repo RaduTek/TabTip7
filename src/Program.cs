@@ -126,13 +126,6 @@ namespace TabTip7
             return fallback;
         }
 
-        public static bool TryParseFeedback(string s, out FeedbackStyle style)
-        {
-            style = FeedbackStyle.Touch;
-            if (string.Equals(s, "touch", StringComparison.OrdinalIgnoreCase)) return true;
-            if (string.Equals(s, "pen", StringComparison.OrdinalIgnoreCase)) { style = FeedbackStyle.Pen; return true; }
-            return false;
-        }
     }
 
     internal static class Program
@@ -140,13 +133,12 @@ namespace TabTip7
         [STAThread]
         static void Main(string[] args)
         {
-            bool mouse = false;
-            string feedbackArg = null;
+            bool mouse = false, swapPen = false;
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--mouse") mouse = true;
                 else if (args[i] == "--log") Log.Enabled = true;
-                else if (args[i] == "--feedback" && i + 1 < args.Length) feedbackArg = args[++i];
+                else if (args[i] == "--swappen") swapPen = true;
             }
 
             Native.SetProcessDPIAware();
@@ -167,20 +159,8 @@ namespace TabTip7
                 Settings.Load();
                 Assets.Init();
 
-                FeedbackStyle? overrideStyle = null;
-                if (feedbackArg != null)
-                {
-                    FeedbackStyle s;
-                    if (!Settings.TryParseFeedback(feedbackArg, out s))
-                    {
-                        MessageBox.Show("Unknown feedback style \"" + feedbackArg + "\". Use touch or pen.",
-                            "Win7 Tablet", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                        return;
-                    }
-                    overrideStyle = s;
-                }
                 SystemTouchSettings.Disable();
-                try { Application.Run(new TrayContext(mouse, overrideStyle)); }
+                try { Application.Run(new TrayContext(mouse, swapPen)); }
                 finally { SystemTouchSettings.Restore(); }
             }
         }
@@ -192,7 +172,7 @@ namespace TabTip7
         readonly EventWaitHandle openEvent;
         readonly RegisteredWaitHandle openWait;
 
-        const int CmdToggleKeyboard = 1, CmdSettings = 2, CmdMouseMode = 3, CmdExit = 4;
+        const int CmdToggleKeyboard = 1, CmdSettings = 2, CmdMouseMode = 3, CmdExit = 4, CmdSwapPen = 5;
 
         readonly NotifyIcon tray;
         readonly HostWindow host;
@@ -203,11 +183,11 @@ namespace TabTip7
         TabletController tablet;
         MouseSimSource mouseSim;
         SettingsForm settingsForm;
-        FeedbackStyle? overrideStyle;
+        bool swapPen; // testing: touch acts as the pen and the pen as touch
 
-        public TrayContext(bool mouse, FeedbackStyle? overrideStyle)
+        public TrayContext(bool mouse, bool swapPen)
         {
-            this.overrideStyle = overrideStyle;
+            this.swapPen = swapPen;
             Log.Write("---- start");
             Func<string, SpriteStrip> load = n => new SpriteStrip(Assets.Get(n));
             touchSet = new FeedbackSet { Tap = load("UIHub_2270"), DoubleTap = load("UIHub_2272"), Hold = load("UIHub_2273"), HoldDone = load("UIHub_2271") };
@@ -245,24 +225,28 @@ namespace TabTip7
                 ui.Post(_ => { if (tablet != null && !tablet.KeyboardVisible) tablet.OpenFromTab(); }, null), null, -1, false);
         }
 
-        // Touch contacts go to the feedback visuals and to the tab's swipe detection.
+        // Touch and pen contacts go to the feedback visuals and to the tab's swipe detection.
+        // Everything past this point sees the swapped input type when swapPen is on.
         public void ContactDown(int id, Point pt, bool pen)
         {
-            if (tablet != null) tablet.OnActivity();
+            pen ^= swapPen;
+            if (tablet != null) tablet.OnActivity(pen);
             feedback.ContactDown(id, pt, pen);
             if (tablet != null) tablet.SwipeDown(id, pt);
         }
 
         public void ContactMove(int id, Point pt, bool pen)
         {
-            if (tablet != null) tablet.OnActivity();
+            pen ^= swapPen;
+            if (tablet != null) tablet.OnActivity(pen);
             feedback.ContactMove(id, pt, pen);
             if (tablet != null) tablet.SwipeMove(id, pt);
         }
 
         public void ContactUp(int id, Point pt, bool pen)
         {
-            if (tablet != null) tablet.OnActivity();
+            pen ^= swapPen;
+            if (tablet != null) tablet.OnActivity(pen);
             feedback.ContactUp(id, pt, pen);
             if (tablet != null) tablet.SwipeUp(id);
         }
@@ -270,13 +254,10 @@ namespace TabTip7
         /// <summary>(Re)reads settings and rebuilds the keyboard, tab and hint with them.</summary>
         void ApplySettings()
         {
-            FeedbackStyle style;
-            Settings.TryParseFeedback(Settings.Get("feedback", "touch"), out style);
-            feedback.Style = overrideStyle ?? style;
             feedback.HoldSpeed = Settings.GetSpeed("rightclickspeed", 2.0);
             feedback.DecayDelayMs = Settings.GetInt("holddecaydelay", 3000, 0, 600000);
             feedback.DecayFadeMs = Settings.GetInt("holddecayfade", 1000, 0, 60000);
-            Log.Write("Feedback " + feedback.Style + ", ring speed " + feedback.HoldSpeed.ToString(CultureInfo.InvariantCulture)
+            Log.Write("Feedback ring speed " + feedback.HoldSpeed.ToString(CultureInfo.InvariantCulture)
                 + ", decay after " + feedback.DecayDelayMs + " ms, fade " + feedback.DecayFadeMs + " ms");
 
             if (tablet != null) tablet.Dispose();
@@ -291,6 +272,7 @@ namespace TabTip7
                 NativeMenu.Item.Sep(),
                 NativeMenu.Item.Of(CmdSettings, "Settings..."),
                 new NativeMenu.Item { Id = CmdMouseMode, Text = "Mouse test mode (left button acts as touch)", Checked = mouseSim != null },
+                new NativeMenu.Item { Id = CmdSwapPen, Text = "Swap pen and touch (testing)", Checked = swapPen },
                 NativeMenu.Item.Sep(),
                 NativeMenu.Item.Of(CmdExit, "Exit"));
             Run(cmd);
@@ -315,13 +297,17 @@ namespace TabTip7
                 case CmdSettings:
                     if (settingsForm == null || settingsForm.IsDisposed)
                     {
-                        settingsForm = new SettingsForm(() => { overrideStyle = null; ApplySettings(); });
+                        settingsForm = new SettingsForm(ApplySettings);
                         settingsForm.Show();
                     }
                     settingsForm.Activate();
                     break;
                 case CmdMouseMode:
                     SetMouseMode(mouseSim == null);
+                    break;
+                case CmdSwapPen:
+                    swapPen = !swapPen;
+                    Log.Write("Swap pen and touch: " + (swapPen ? "on" : "off"));
                     break;
                 case CmdExit:
                     ExitThread();

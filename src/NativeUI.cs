@@ -15,12 +15,20 @@ namespace TabTip7
         public const int WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202;
         public const int WM_CAPTURECHANGED = 0x0215, WM_ENTERSIZEMOVE = 0x0231, WM_EXITSIZEMOVE = 0x0232;
         public const int WM_POINTERUPDATE = 0x0245, WM_POINTERDOWN = 0x0246, WM_POINTERUP = 0x0247;
-        public const int WM_POINTERACTIVATE = 0x024B, WM_POINTERCAPTURECHANGED = 0x024C;
+        public const int WM_POINTERLEAVE = 0x024A, WM_POINTERACTIVATE = 0x024B, WM_POINTERCAPTURECHANGED = 0x024C;
         public const int WM_MOUSELEAVE = 0x02A3, WM_DWMCOMPOSITIONCHANGED = 0x031E;
         public const int MA_NOACTIVATE = 3, PA_NOACTIVATE = 3;
         public const int HTCLIENT = 1, HTCAPTION = 2, HTTOP = 12, HTTOPLEFT = 13, HTTOPRIGHT = 14, HTRIGHT = 11, HTBOTTOM = 15, HTBOTTOMRIGHT = 17;
         public const int WS_THICKFRAME = 0x00040000, WS_CLIPCHILDREN = 0x02000000;
-        public const int PT_TOUCH = 2;
+        public const int PT_TOUCH = 2, PT_PEN = 3;
+        public const int POINTER_FLAG_INCONTACT = 0x4; // in the high word of a WM_POINTER* wParam
+
+        /// <summary>Type of the pointer in a WM_POINTER* message, or 0 if unknown.</summary>
+        public static int PointerType(IntPtr wParam)
+        {
+            int type;
+            return GetPointerType((uint)(wParam.ToInt64() & 0xFFFF), out type) ? type : 0;
+        }
         public const uint TME_LEAVE = 2;
         public const int SM_CXSIZEFRAME = 32, SM_CXPADDEDBORDER = 92;
         public const uint SWP_NOZORDER = 0x4, SWP_SHOWWINDOW = 0x40;

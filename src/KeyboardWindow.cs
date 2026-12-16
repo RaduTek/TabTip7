@@ -225,6 +225,7 @@ namespace TabTip7
                 case NativeUI.WM_POINTERDOWN:
                 case NativeUI.WM_POINTERUPDATE:
                 case NativeUI.WM_POINTERUP:
+                case NativeUI.WM_POINTERLEAVE:
                     if (HandleTouchPointer(ref m)) return;
                     break;
 
@@ -255,15 +256,22 @@ namespace TabTip7
             base.WndProc(ref m);
         }
 
-        /// <summary>Touch goes straight to the keys (no press-and-hold delay, no mouse promotion).</summary>
+        /// <summary>
+        /// Touch and pen go straight to the keys (no press-and-hold delay, no mouse promotion).
+        /// A pen hovering above the screen highlights the key under it, as a mouse does.
+        /// </summary>
         bool HandleTouchPointer(ref Message m)
         {
             uint id = (uint)(m.WParam.ToInt64() & 0xFFFF);
-            int type;
-            if (!NativeUI.GetPointerType(id, out type) || type != NativeUI.PT_TOUCH) return false;
+            int type = NativeUI.PointerType(m.WParam);
+            if (type != NativeUI.PT_TOUCH && type != NativeUI.PT_PEN) return false;
+            bool pen = type == NativeUI.PT_PEN;
+            bool inContact = ((m.WParam.ToInt64() >> 16) & NativeUI.POINTER_FLAG_INCONTACT) != 0;
             Point pt = ScreenToClient(m.LParam);
             if (m.Msg == NativeUI.WM_POINTERDOWN) PointerDown((int)id, pt);
             else if (m.Msg == NativeUI.WM_POINTERUP) PointerUp((int)id, pt);
+            else if (m.Msg == NativeUI.WM_POINTERUPDATE && pen && !inContact) UpdateHover(pt);
+            else if (m.Msg == NativeUI.WM_POINTERLEAVE && pen) SetHover(null, Btn.None);
             m.Result = IntPtr.Zero;
             return true;
         }

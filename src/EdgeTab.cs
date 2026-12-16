@@ -119,8 +119,8 @@ namespace TabTip7
                 case NativeUI.WM_POINTERUP:
                     {
                         uint id = (uint)(m.WParam.ToInt64() & 0xFFFF);
-                        int type;
-                        if (!NativeUI.GetPointerType(id, out type) || type != NativeUI.PT_TOUCH) break;
+                        int type = NativeUI.PointerType(m.WParam);
+                        if (type != NativeUI.PT_TOUCH && type != NativeUI.PT_PEN) break;
                         Point p = ScreenPt(m.LParam);
                         if (m.Msg == NativeUI.WM_POINTERDOWN && touchId < 0) { touchId = (int)id; OnPress(p, true); }
                         else if (m.Msg == NativeUI.WM_POINTERUPDATE && touchId == (int)id) OnDrag(p);

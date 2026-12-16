@@ -3,8 +3,6 @@ using System.Drawing;
 
 namespace TabTip7
 {
-    internal enum FeedbackStyle { Touch, Pen }
-
     internal sealed class FeedbackSet
     {
         public SpriteStrip Tap, DoubleTap, Hold, HoldDone;
@@ -13,10 +11,10 @@ namespace TabTip7
     /// <summary>
     /// Windows 7 style touch feedback: ripple on tap, double ripple on double-tap,
     /// a ring that draws itself during press-and-hold, and a glow when the hold completes.
+    /// Each gesture uses the touch or the pen look depending on what started it.
     /// </summary>
     internal sealed class TouchFeedback : ITouchSink
     {
-        public FeedbackStyle Style = FeedbackStyle.Touch; // which Win7 visual set to draw
         public int HoldStartMs = 250;     // delay before the hold ring appears
         public int HoldCompleteMs = 1000; // time at which the ring closes (right-click point) at speed 1
         public double HoldSpeed = 2.0;    // ring drawing speed multiplier (ini: rightclickspeed)
@@ -40,7 +38,7 @@ namespace TabTip7
         Point downPt;
         long downTime;
         bool cancelled, holdDone;
-        bool noVisuals, primaryPen;   // pen contacts are tracked for taps only (no rings or ripples)
+        bool primaryPen;              // the gesture was started by the pen
         long holdDoneTime;
         Animation holdAnim;
         long lastTapTime = long.MinValue / 2;
@@ -58,7 +56,7 @@ namespace TabTip7
             doubleTime = Native.GetDoubleClickTime();
         }
 
-        FeedbackSet Set { get { return Style == FeedbackStyle.Pen ? pen : touch; } }
+        FeedbackSet Set { get { return primaryPen ? pen : touch; } }
 
         public void ContactDown(int id, Point pt, bool pen)
         {
@@ -72,7 +70,6 @@ namespace TabTip7
                 cancelled = Ignore != null && Ignore(pt);
                 holdDone = false;
                 primaryPen = pen;
-                noVisuals = pen;
                 var h = Pressed;
                 if (h != null) h(pt);
             }
@@ -104,14 +101,14 @@ namespace TabTip7
             StopHold();
             if (wasHold)
             {
-                if (!noVisuals) anim.Play(Set.HoldDone, downPt, DoneFrameMs);
+                anim.Play(Set.HoldDone, downPt, DoneFrameMs);
                 return;
             }
             if (wasCancelled) return;
 
             long now = Clock.Now;
             bool dbl = now - lastTapTime <= doubleTime && Dist(downPt, lastTapPt) <= doubleTol;
-            if (!noVisuals) anim.Play(dbl ? Set.DoubleTap : Set.Tap, downPt, TapFrameMs);
+            anim.Play(dbl ? Set.DoubleTap : Set.Tap, downPt, TapFrameMs);
             lastTapTime = dbl ? long.MinValue / 2 : now;
             lastTapPt = downPt;
             var tapped = Tapped;
@@ -133,11 +130,8 @@ namespace TabTip7
             SpriteStrip s = Set.Hold;
             double ringMs = (HoldCompleteMs - HoldStartMs) / HoldSpeed;
             double p = (t - HoldStartMs) / Math.Max(1.0, ringMs);
-            if (!noVisuals)
-            {
-                if (holdAnim == null) holdAnim = anim.Hold(s, downPt);
-                anim.SetFrame(holdAnim, (int)(Math.Min(1.0, p) * (s.Count - 1)));
-            }
+            if (holdAnim == null) holdAnim = anim.Hold(s, downPt);
+            anim.SetFrame(holdAnim, (int)(Math.Min(1.0, p) * (s.Count - 1)));
             if (p >= 1)
             {
                 holdDone = true; // last frame (closed ring) stays up until release or decay

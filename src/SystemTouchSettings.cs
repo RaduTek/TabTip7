@@ -5,13 +5,14 @@ using Microsoft.Win32;
 namespace TabTip7
 {
     /// <summary>
-    /// Turns off the Windows 8+ touch visual feedback and the touch keyboard's auto-invoke while the app runs,
+    /// Turns off the Windows 8+ touch and pen visual feedback and the touch keyboard's auto-invoke while the app runs,
     /// and puts the previous values back on exit.
     /// </summary>
     internal static class SystemTouchSettings
     {
         const uint SPI_GETCONTACTVISUALIZATION = 0x2018, SPI_SETCONTACTVISUALIZATION = 0x2019;
         const uint SPI_GETGESTUREVISUALIZATION = 0x201A, SPI_SETGESTUREVISUALIZATION = 0x201B;
+        const uint SPI_GETPENVISUALIZATION = 0x201E, SPI_SETPENVISUALIZATION = 0x201F;
 
         const string TipKeyPath = @"Software\Microsoft\TabletTip\1.7";
         const string AutoInvoke = "EnableDesktopModeAutoInvoke";
@@ -25,7 +26,7 @@ namespace TabTip7
         static extern bool SystemParametersInfoSet(uint action, uint param, IntPtr value, uint winIni);
 
         static bool applied;
-        static uint? contact, gesture;
+        static uint? contact, gesture, penVis;
 
         public static void Disable()
         {
@@ -37,8 +38,10 @@ namespace TabTip7
             uint v = 0;
             if (SystemParametersInfo(SPI_GETCONTACTVISUALIZATION, 0, ref v, 0)) contact = v;
             if (SystemParametersInfo(SPI_GETGESTUREVISUALIZATION, 0, ref v, 0)) gesture = v;
+            if (SystemParametersInfo(SPI_GETPENVISUALIZATION, 0, ref v, 0)) penVis = v;
             Set(SPI_SETCONTACTVISUALIZATION, 0);
             Set(SPI_SETGESTUREVISUALIZATION, 0);
+            Set(SPI_SETPENVISUALIZATION, 0); // the app draws the Windows 7 pen feedback itself
 
             // Touch keyboard auto-open: a registry value. The original is kept in a backup key until
             // restored, so a crashed run doesn't make the next run mistake "0" for the user's setting.
@@ -64,6 +67,7 @@ namespace TabTip7
             applied = false;
             if (contact.HasValue) Set(SPI_SETCONTACTVISUALIZATION, contact.Value);
             if (gesture.HasValue) Set(SPI_SETGESTUREVISUALIZATION, gesture.Value);
+            if (penVis.HasValue) Set(SPI_SETPENVISUALIZATION, penVis.Value);
             RestoreAutoInvoke();
         }
 

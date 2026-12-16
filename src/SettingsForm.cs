@@ -10,7 +10,7 @@ namespace TabTip7
     {
         readonly Action applied;
         readonly CheckBox startOnLogon, hint, hintLarge, alignField;
-        readonly ComboBox feedback, shape, tabSide;
+        readonly ComboBox shape, tabSide;
         readonly NumericUpDown speed, decayDelay, decayFade, fontScale, pressFade, kbSlide, tabPeek, tabSlide, tabCollapse, tabAutoHide;
         readonly TrackBar tabSwipe;
         bool resetSize;
@@ -40,10 +40,7 @@ namespace TabTip7
 
             hintLarge = AddCheck(g, "Use a larger keyboard icon", Settings.Get("hintsize", "normal").Equals("large", StringComparison.OrdinalIgnoreCase));
 
-            g = AddPage(tabs, "Touch feedback");
-            FeedbackStyle style;
-            Settings.TryParseFeedback(Settings.Get("feedback", "touch"), out style);
-            feedback = AddCombo(g, "Feedback style:", new[] { "Touch", "Pen" }, style == FeedbackStyle.Pen ? 1 : 0);
+            g = AddPage(tabs, "Touch and pen feedback");
             speed = AddNumber(g, "Right-click ring speed:", 0.1m, 10m, 1, Settings.GetSpeed("rightclickspeed", 2.0), "x");
             decayDelay = AddNumber(g, "Fade a finished ring after:", 0, 600000, 0, Settings.GetInt("holddecaydelay", 3000, 0, 600000), "ms (0 = never)");
             decayFade = AddNumber(g, "Ring fade-out time:", 0, 60000, 0, Settings.GetInt("holddecayfade", 1000, 0, 60000), "ms");
@@ -56,8 +53,8 @@ namespace TabTip7
             kbSlide = AddNumber(g, "Slide animation:", 0, 5000, 0, Settings.GetInt("kbslidems", 250, 0, 5000), "ms (0 = none)");
             alignField = AddCheck(g, "Line up with the text field when opened from its icon (instead of centering)",
                 Settings.Get("kbalignfield", "off").Equals("on", StringComparison.OrdinalIgnoreCase));
-            var reset = new Button { Text = "Reset keyboard size", AutoSize = true, Anchor = AnchorStyles.Left };
-            reset.Click += (s, e) => { resetSize = true; reset.Enabled = false; reset.Text = "Size will be reset"; };
+            var reset = new Button { Text = "Reset keyboard sizes (touch and pen)", AutoSize = true, Anchor = AnchorStyles.Left };
+            reset.Click += (s, e) => { resetSize = true; reset.Enabled = false; reset.Text = "Sizes will be reset"; };
             g.Controls.Add(reset);
             g.SetColumnSpan(reset, 2);
 
@@ -193,7 +190,6 @@ namespace TabTip7
             Settings.StartOnLogon = startOnLogon.Checked;
             Settings.Set("hint", hint.Checked ? "on" : "off");
             Settings.Set("hintsize", hintLarge.Checked ? "large" : "normal");
-            Settings.Set("feedback", feedback.SelectedIndex == 1 ? "pen" : "touch");
             Settings.Set("rightclickspeed", Num(speed));
             Settings.Set("holddecaydelay", Num(decayDelay));
             Settings.Set("holddecayfade", Num(decayFade));
@@ -210,8 +206,7 @@ namespace TabTip7
             Settings.Set("tabautohide", Num(tabAutoHide));
             if (resetSize)
             {
-                Settings.Remove("kbwidth");
-                Settings.Remove("kbheight");
+                foreach (string k in new[] { "kbwidth", "kbheight", "kbwidthpen", "kbheightpen" }) Settings.Remove(k);
             }
             applied();
         }

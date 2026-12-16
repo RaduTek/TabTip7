@@ -14,6 +14,8 @@ namespace TabTip7
         public bool AlignWithField;   // opened from the icon: line up with the field instead of centering
         bool openedFromField;         // closes without sliding back into the tab
         bool docked, dockedBottom;    // opened from the icon at the top or bottom edge and not moved since
+        bool lastInputPen;            // the most recent contact on the screen was the pen
+        bool penKeyboard;             // the keyboard was opened with the pen: smaller, with its own saved size
 
         readonly KeyboardWindow keyboard;
         readonly EdgeTab tab;
@@ -83,10 +85,11 @@ namespace TabTip7
             tab.ShowTab();
         }
 
-        /// <summary>Any touch contact on the screen: bring the tab back if it had slid away.</summary>
-        public void OnActivity()
+        /// <summary>Any touch or pen contact on the screen: bring the tab back if it had slid away.</summary>
+        public void OnActivity(bool pen)
         {
             lastActivity = Clock.Now;
+            lastInputPen = pen;
             tab.Wake();
         }
 
@@ -99,12 +102,27 @@ namespace TabTip7
 
         public bool KeyboardVisible { get { return keyboard.Visible; } }
 
+        /// <summary>The pen keyboard starts at this fraction of the touch keyboard's default size.</summary>
+        const float PenScale = 0.75f;
+
+        // Touch and pen keyboards remember their sizes separately.
+        string WidthKey { get { return penKeyboard ? "kbwidthpen" : "kbwidth"; } }
+        string HeightKey { get { return penKeyboard ? "kbheightpen" : "kbheight"; } }
+
+        /// <summary>Picks the touch or pen keyboard for the input that is opening it.</summary>
+        void ChooseKeyboard()
+        {
+            penKeyboard = lastInputPen;
+            Log.Write("Opening the " + (penKeyboard ? "pen" : "touch") + " keyboard");
+        }
+
         Size KeyboardSize
         {
             get
             {
-                int w = Settings.GetInt("kbwidth", 0, 0, 10000), h = Settings.GetInt("kbheight", 0, 0, 10000);
-                Size def = new Size(Assets.S(KeyboardWindow.DefaultSize.Width), Assets.S(KeyboardWindow.DefaultSize.Height));
+                int w = Settings.GetInt(WidthKey, 0, 0, 10000), h = Settings.GetInt(HeightKey, 0, 0, 10000);
+                float f = penKeyboard ? PenScale : 1f;
+                Size def = new Size(Assets.S(KeyboardWindow.DefaultSize.Width * f), Assets.S(KeyboardWindow.DefaultSize.Height * f));
                 Rectangle wa = Display.WorkArea;
                 return new Size(Math.Min(wa.Width, w > 0 ? w : def.Width), Math.Min(wa.Height, h > 0 ? h : def.Height));
             }
@@ -113,8 +131,8 @@ namespace TabTip7
         void SaveKeyboardSize()
         {
             Rectangle b = keyboard.Bounds;
-            Settings.Set("kbwidth", b.Width.ToString());
-            Settings.Set("kbheight", b.Height.ToString());
+            Settings.Set(WidthKey, b.Width.ToString());
+            Settings.Set(HeightKey, b.Height.ToString());
         }
 
         // ---------------------------------------------------------------- opening and closing
@@ -124,6 +142,7 @@ namespace TabTip7
         {
             if (keyboard.Visible) return;
             hint.Hide();
+            ChooseKeyboard();
             Rectangle wa = Display.WorkArea;
             Size s = KeyboardSize;
             int y = Clamp(tab.CenterY - s.Height / 2, wa.Top, wa.Bottom - s.Height);
@@ -144,6 +163,7 @@ namespace TabTip7
         public void OpenNearField(Rectangle field)
         {
             hint.Hide();
+            ChooseKeyboard();
             Rectangle wa = Display.WorkArea;
             Size s = KeyboardSize;
             int fieldCenterX = field.Left + field.Width / 2, fieldCenterY = field.Top + field.Height / 2;
