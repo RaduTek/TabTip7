@@ -45,6 +45,7 @@ namespace TabTip7
         DibSurface surface;           // what WM_PAINT shows; redrawn only when something changed
         DibSurface baseLayer;         // every key and button at rest, reused until the labels or size change
         bool dirty = true, baseDirty = true;
+        bool toolsMenuOpen;           // the Tools button stays pressed while its menu is up
         bool baseShift, baseCaps, baseFn;
         bool capsOn, fnOn, trackingMouse;
         KeyDef hoverKey, repeatKey;
@@ -179,7 +180,10 @@ namespace TabTip7
                     }
                     break;
                 case NativeUI.WM_NCACTIVATE:
-                    m.WParam = new IntPtr(1);
+                    // Never draw the frame as inactive. Deactivation (e.g. when the Tools menu moves the
+                    // foreground around) is swallowed outright: passing it on, even flipped to "active",
+                    // can leave DWM drawing the inactive (white) border.
+                    if (m.WParam == IntPtr.Zero) { m.Result = new IntPtr(1); return; }
                     break;
                 case NativeUI.WM_NCHITTEST:
                     base.WndProc(ref m);
@@ -478,7 +482,18 @@ namespace TabTip7
                 var pt = new Native.POINT(r.Left, r.Bottom);
                 NativeUI.ClientToScreen(Handle, ref pt);
                 var h = ToolsRequested;
-                if (h != null) h(new Point(pt.X, pt.Y));
+                if (h == null) return;
+                // The menu is modal: show the button as opened until it closes.
+                toolsMenuOpen = true;
+                Invalidate();
+                NativeUI.UpdateWindow(Handle);
+                try { h(new Point(pt.X, pt.Y)); }
+                finally
+                {
+                    toolsMenuOpen = false;
+                    ForceActiveFrame();
+                    Invalidate();
+                }
             }
             // Pen (handwriting) is not implemented; Keyboard is already selected.
         }
@@ -608,7 +623,7 @@ namespace TabTip7
             surface.CopyFrom(baseLayer);
             using (var g = NewGraphics(surface))
             {
-                if (hoverBtn != Btn.None || pointerBtns.Count > 0)
+                if (hoverBtn != Btn.None || pointerBtns.Count > 0 || toolsMenuOpen)
                 {
                     g.SetClip(new Rectangle(0, 0, c.Width, BtnRect(Btn.Pen).Bottom + Assets.S(4)));
                     g.Clear(Color.Transparent);
@@ -668,8 +683,17 @@ namespace TabTip7
             Assets.DrawCentered(g, pen, Assets.State(pen, hover == Btn.Pen ? 1 : 0, 4), BtnRect(Btn.Pen), 1f);
             Assets.DrawCentered(g, kb, Assets.State(kb, 0, 4), BtnRect(Btn.Keyboard), 1f);
 
-            // "Tools" with the glass text glow, and its drop-down arrow.
+            // "Tools" on its button background (0 idle = nothing, 1 hover, 2 pressed or menu open),
+            // with the glass text glow and its drop-down arrow.
             Rectangle tools = BtnRect(Btn.Tools);
+            bool toolsDown = pressed(Btn.Tools) || (!atRest && toolsMenuOpen);
+            int toolsState = toolsDown ? 2 : hover == Btn.Tools ? 1 : 0;
+            if (toolsState > 0)
+            {
+                Bitmap toolsBg = Assets.Get("Toolbar_MenuButton");
+                Rectangle bg = Rectangle.Inflate(tools, -Assets.S(4), -Assets.S(4)); // the touch area stays the full size
+                Assets.DrawNine(g, toolsBg, Assets.State(toolsBg, toolsState, 3), bg, 3, 3, 3, 3, 1f, Assets.Scale);
+            }
             Font f = FontPx(Assets.S(12));
             var textPos = new PointF(tools.X + Assets.S(10), tools.Y + (tools.Height - f.GetHeight()) / 2);
             using (var glowBrush = new SolidBrush(Color.FromArgb(70, 255, 255, 255)))
@@ -679,7 +703,7 @@ namespace TabTip7
             using (var textBrush = new SolidBrush(Color.FromArgb(30, 30, 30)))
                 g.DrawString("Tools", f, textBrush, textPos);
             Bitmap arrow = Assets.Dpi("Toolbar_ToolsArrow");
-            int arrowState = pressed(Btn.Tools) ? 2 : hover == Btn.Tools ? 1 : 0;
+            int arrowState = toolsState;
             Assets.DrawCentered(g, arrow, Assets.State(arrow, arrowState, 3),
                 new RectangleF(tools.X + Assets.S(56), tools.Y, Assets.S(16), tools.Height), 1f);
 

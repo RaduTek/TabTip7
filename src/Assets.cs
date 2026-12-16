@@ -132,16 +132,19 @@ namespace TabTip7
             return a;
         }
 
-        /// <summary>Draws an image (or part of one) with 9-slice scaling.</summary>
+        /// <summary>
+        /// Draws an image (or part of one) with 9-slice scaling. The borders are <paramref name="left"/>..
+        /// <paramref name="bottom"/> pixels in the image and that times <paramref name="borderScale"/> on screen.
+        /// </summary>
         public static void DrawNine(Graphics g, Bitmap img, Rectangle src, RectangleF dst,
-            int left, int top, int right, int bottom, float opacity = 1f)
+            int left, int top, int right, int bottom, float opacity = 1f, float borderScale = 1f)
         {
             if (opacity <= 0f || dst.Width <= 0 || dst.Height <= 0) return;
             ImageAttributes attrs = opacity >= 1f ? tileAttrs : MakeAttrs(opacity);
             try
             {
-                float dl = Math.Min(left, dst.Width / 2), dr = Math.Min(right, dst.Width / 2);
-                float dt = Math.Min(top, dst.Height / 2), db = Math.Min(bottom, dst.Height / 2);
+                float dl = Math.Min(left * borderScale, dst.Width / 2), dr = Math.Min(right * borderScale, dst.Width / 2);
+                float dt = Math.Min(top * borderScale, dst.Height / 2), db = Math.Min(bottom * borderScale, dst.Height / 2);
                 float[] dx = { dst.Left, dst.Left + dl, dst.Right - dr, dst.Right };
                 float[] dy = { dst.Top, dst.Top + dt, dst.Bottom - db, dst.Bottom };
                 int[] sx = { src.Left, src.Left + left, src.Right - right, src.Right };
