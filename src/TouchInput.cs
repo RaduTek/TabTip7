@@ -20,7 +20,46 @@ namespace TabTip7
         public event Action<IntPtr> Input;
         public event Action DisplayChanged;
 
-        public HostWindow() { CreateHandle(new CreateParams { Caption = "TabTip7Host" }); }
+        // Windows 8 and later animate a rotation, and the taskbar moves (changing the work area)
+        // after WM_DISPLAYCHANGE, so layouts are redone a few times while things settle.
+        static readonly int[] SettleMs = { 150, 500, 1000, 2000 };
+        readonly System.Windows.Forms.Timer settle = new System.Windows.Forms.Timer();
+        long changedAt;
+        int settleStep;
+
+        public HostWindow()
+        {
+            CreateHandle(new CreateParams { Caption = "TabTip7Host" });
+            settle.Tick += OnSettleTick;
+        }
+
+        void OnDisplayChange()
+        {
+            RaiseDisplayChanged();
+            changedAt = Clock.Now;
+            settleStep = 0;
+            settle.Interval = SettleMs[0];
+            settle.Start();
+        }
+
+        void OnSettleTick(object sender, EventArgs e)
+        {
+            settle.Stop();
+            RaiseDisplayChanged();
+            if (++settleStep < SettleMs.Length)
+            {
+                settle.Interval = (int)Math.Max(1, SettleMs[settleStep] - (Clock.Now - changedAt));
+                settle.Start();
+            }
+        }
+
+        void RaiseDisplayChanged()
+        {
+            var h = DisplayChanged;
+            if (h == null) return;
+            try { h(); }
+            catch (Exception ex) { Log.Write("Display change error: " + ex); }
+        }
 
         protected override void WndProc(ref Message m)
         {
@@ -35,13 +74,20 @@ namespace TabTip7
             }
             else if (m.Msg == Native.WM_DISPLAYCHANGE)
             {
-                var h = DisplayChanged;
-                if (h != null) h(); // resolution or rotation changed
+                OnDisplayChange(); // resolution or rotation changed
+            }
+            else if (m.Msg == Native.WM_SETTINGCHANGE && (int)(long)m.WParam == Native.SPI_SETWORKAREA)
+            {
+                OnDisplayChange(); // taskbar moved or resized
             }
             base.WndProc(ref m);
         }
 
-        public void Dispose() { DestroyHandle(); }
+        public void Dispose()
+        {
+            settle.Dispose();
+            DestroyHandle();
+        }
     }
 
     /// <summary>
@@ -78,12 +124,14 @@ namespace TabTip7
         /// <summary>Re-reads the primary screen's bounds and rotation (call on WM_DISPLAYCHANGE).</summary>
         public void RefreshDisplay()
         {
-            Screen primary = Screen.PrimaryScreen;
-            screenBounds = primary.Bounds;
+            Rectangle bounds = Display.Bounds;
             var dm = new Native.DEVMODE();
             dm.dmSize = (short)Marshal.SizeOf(typeof(Native.DEVMODE));
-            orientation = Native.EnumDisplaySettings(primary.DeviceName, Native.ENUM_CURRENT_SETTINGS, ref dm)
+            int rot = Native.EnumDisplaySettings(Display.DeviceName, Native.ENUM_CURRENT_SETTINGS, ref dm)
                 ? dm.dmDisplayOrientation : Native.DMDO_DEFAULT;
+            if (bounds == screenBounds && rot == orientation) return;
+            screenBounds = bounds;
+            orientation = rot;
             Log.Write("Display: " + screenBounds + ", rotation " + (orientation * 90) + " degrees");
         }
 

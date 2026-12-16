@@ -277,7 +277,7 @@ namespace TabTip7
         {
             get
             {
-                Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+                Rectangle wa = Display.WorkArea;
                 int h = Image.Height, top = Position.Y, reach = Assets.S(40);
                 // From the edge itself (fingers often land on the bezel) to a bit past the tucked-in tab.
                 return RightSide
@@ -289,7 +289,7 @@ namespace TabTip7
         public void Layout()
         {
             Bitmap img = Image;
-            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            Rectangle wa = Display.WorkArea;
             int w = img.Width, h = img.Height;
             SetBlurMask("TipRes_" + ((RightSide ? 50044 : 50034) + Assets.DpiIndex));
             int peek = Math.Min(w, ShadowWidth(img) + Assets.S(PeekPx));
@@ -379,7 +379,7 @@ namespace TabTip7
             }
             if (!dragging && vertical > Assets.S(8) && vertical >= inward) dragging = true;
             if (!dragging) return;
-            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            Rectangle wa = Display.WorkArea;
             int h = Image.Height;
             int top = Math.Max(wa.Top, Math.Min(wa.Bottom - h, pressTop + (screen.Y - pressY)));
             PosFraction = (top + h / 2.0 - wa.Top) / wa.Height;

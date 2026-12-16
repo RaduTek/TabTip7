@@ -76,6 +76,26 @@ namespace TabTip7
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern bool EnumDisplaySettings(string deviceName, int modeNum, ref DEVMODE devMode);
 
+        // Monitor geometry, read fresh each time (System.Windows.Forms.Screen caches it and can lag a rotation)
+        public const int WM_SETTINGCHANGE = 0x001A;
+        public const int SPI_SETWORKAREA = 0x002F;
+        public const uint MONITOR_DEFAULTTOPRIMARY = 1;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct RECT { public int Left, Top, Right, Bottom; }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        public struct MONITORINFOEX
+        {
+            public int cbSize;
+            public RECT rcMonitor, rcWork;
+            public uint dwFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szDevice;
+        }
+
+        [DllImport("user32.dll")] public static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFOEX info);
+
         // Raw input
         public const int WM_INPUT = 0x00FF;
         public const uint RIDEV_INPUTSINK = 0x100;
@@ -102,5 +122,38 @@ namespace TabTip7
             ushort usage, out uint value, IntPtr preparsed, byte[] report, uint reportLength);
         [DllImport("hid.dll")] public static extern int HidP_GetUsages(int reportType, ushort usagePage, ushort linkCollection,
             ushort[] usageList, ref uint usageLength, IntPtr preparsed, byte[] report, uint reportLength);
+    }
+
+    /// <summary>The primary monitor's current geometry, queried from Windows on every call.</summary>
+    internal static class Display
+    {
+        static Native.MONITORINFOEX Info()
+        {
+            var mi = new Native.MONITORINFOEX();
+            mi.cbSize = Marshal.SizeOf(typeof(Native.MONITORINFOEX));
+            IntPtr mon = Native.MonitorFromPoint(new Native.POINT(0, 0), Native.MONITOR_DEFAULTTOPRIMARY);
+            if (!Native.GetMonitorInfo(mon, ref mi)) return FromScreen();
+            return mi;
+        }
+
+        static Native.MONITORINFOEX FromScreen()
+        {
+            var s = System.Windows.Forms.Screen.PrimaryScreen;
+            return new Native.MONITORINFOEX
+            {
+                rcMonitor = ToRect(s.Bounds), rcWork = ToRect(s.WorkingArea), szDevice = s.DeviceName
+            };
+        }
+
+        static Native.RECT ToRect(System.Drawing.Rectangle r) { return new Native.RECT { Left = r.Left, Top = r.Top, Right = r.Right, Bottom = r.Bottom }; }
+        static System.Drawing.Rectangle ToRectangle(Native.RECT r) { return System.Drawing.Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom); }
+
+        /// <summary>The whole primary screen, taskbar included.</summary>
+        public static System.Drawing.Rectangle Bounds { get { return ToRectangle(Info().rcMonitor); } }
+
+        /// <summary>The primary screen minus the taskbar and docked app bars.</summary>
+        public static System.Drawing.Rectangle WorkArea { get { return ToRectangle(Info().rcWork); } }
+
+        public static string DeviceName { get { return Info().szDevice; } }
     }
 }

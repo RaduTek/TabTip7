@@ -13,6 +13,7 @@ namespace TabTip7
         public bool HintEnabled = true;
         public bool AlignWithField;   // opened from the icon: line up with the field instead of centering
         bool openedFromField;         // closes without sliding back into the tab
+        bool docked, dockedBottom;    // opened from the icon at the top or bottom edge and not moved since
 
         readonly KeyboardWindow keyboard;
         readonly EdgeTab tab;
@@ -46,7 +47,7 @@ namespace TabTip7
                 var h = ToolsRequested;
                 if (h != null) h(p);
             };
-            keyboard.BoundsCommitted += SaveKeyboardSize;
+            keyboard.BoundsCommitted += () => { docked = false; SaveKeyboardSize(); };
 
             tab = new EdgeTab
             {
@@ -104,7 +105,7 @@ namespace TabTip7
             {
                 int w = Settings.GetInt("kbwidth", 0, 0, 10000), h = Settings.GetInt("kbheight", 0, 0, 10000);
                 Size def = new Size(Assets.S(KeyboardWindow.DefaultSize.Width), Assets.S(KeyboardWindow.DefaultSize.Height));
-                Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+                Rectangle wa = Display.WorkArea;
                 return new Size(Math.Min(wa.Width, w > 0 ? w : def.Width), Math.Min(wa.Height, h > 0 ? h : def.Height));
             }
         }
@@ -123,13 +124,13 @@ namespace TabTip7
         {
             if (keyboard.Visible) return;
             hint.Hide();
-            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            Rectangle wa = Display.WorkArea;
             Size s = KeyboardSize;
             int y = Clamp(tab.CenterY - s.Height / 2, wa.Top, wa.Bottom - s.Height);
             var target = new Rectangle(wa.Left + (wa.Width - s.Width) / 2, y, s.Width, s.Height);
             var start = target;
             start.X = tab.RightSide ? wa.Right : wa.Left - s.Width;
-            openedFromField = false;
+            openedFromField = docked = false;
             tab.Hide();
             keyboard.ShowAt(start);
             Slide(start, target, null);
@@ -138,20 +139,21 @@ namespace TabTip7
         /// <summary>
         /// Opens the keyboard without animation at the top or bottom edge, clear of the field;
         /// centered on the screen, or lined up with the field if AlignWithField is set.
+        /// At the bottom it sits on the screen's real edge, covering the taskbar.
         /// </summary>
         public void OpenNearField(Rectangle field)
         {
             hint.Hide();
-            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            Rectangle wa = Display.WorkArea;
             Size s = KeyboardSize;
             int fieldCenterX = field.Left + field.Width / 2, fieldCenterY = field.Top + field.Height / 2;
             int x = AlignWithField
                 ? Clamp(fieldCenterX - s.Width / 2, wa.Left, wa.Right - s.Width)
                 : wa.Left + (wa.Width - s.Width) / 2;
-            bool fieldInTopHalf = fieldCenterY < wa.Top + wa.Height / 2;
-            int y = fieldInTopHalf ? wa.Bottom - s.Height : wa.Top;
+            dockedBottom = fieldCenterY < wa.Top + wa.Height / 2;
+            int y = dockedBottom ? Display.Bounds.Bottom - s.Height : wa.Top;
             slideTimer.Stop();
-            openedFromField = true;
+            openedFromField = docked = true;
             tab.Hide();
             keyboard.ShowAt(new Rectangle(x, y, s.Width, s.Height));
         }
@@ -171,7 +173,7 @@ namespace TabTip7
                 return;
             }
             Rectangle from = keyboard.Bounds;
-            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            Rectangle wa = Display.WorkArea;
             Rectangle to = from;
             to.X = tab.RightSide ? wa.Right : wa.Left - from.Width;
             Slide(from, to, () =>
@@ -214,9 +216,12 @@ namespace TabTip7
         {
             if (keyboard.Visible)
             {
-                Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+                Rectangle wa = Display.WorkArea;
                 Rectangle b = keyboard.Bounds;
-                keyboard.MoveTo(Clamp(b.X, wa.Left, wa.Right - b.Width), Clamp(b.Y, wa.Top, wa.Bottom - b.Height));
+                int x = Clamp(b.X, wa.Left, wa.Right - b.Width);
+                int y = !docked ? Clamp(b.Y, wa.Top, wa.Bottom - b.Height)
+                    : dockedBottom ? Display.Bounds.Bottom - b.Height : wa.Top;
+                keyboard.MoveTo(x, y);
             }
             else if (tab.Visible) tab.Layout();
             hint.Hide();
@@ -310,7 +315,7 @@ namespace TabTip7
         {
             hintField = field;
             Size s = hint.NormalSize;
-            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            Rectangle wa = Display.WorkArea;
             int cx = Clamp(tap.X, wa.Left + s.Width / 2, wa.Right - s.Width / 2);
             int cy;
             if (field.Height > s.Height * 3) cy = tap.Y + s.Height;          // big field: just below the tap
