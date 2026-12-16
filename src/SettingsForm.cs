@@ -59,7 +59,7 @@ namespace TabTip7
             var reset = new Button { Text = "Reset keyboard size", AutoSize = true, Anchor = AnchorStyles.Left };
             reset.Click += (s, e) => { resetSize = true; reset.Enabled = false; reset.Text = "Size will be reset"; };
             g.Controls.Add(reset);
-            g.SetColumnSpan(reset, 3);
+            g.SetColumnSpan(reset, 2);
 
             g = AddPage(tabs, "Edge tab");
             tabSide = AddCombo(g, "Screen edge:", new[] { "Left", "Right" },
@@ -72,7 +72,8 @@ namespace TabTip7
             tabAutoHide = AddNumber(g, "Hide the tab when idle for:", 0, 600000, 0, Settings.GetInt("tabautohide", 5000, 0, 600000), "ms (0 = never; touch the screen to bring it back)");
 
             var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 6, 0, 0) };
-            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, MinimumSize = new Size(80, 0), AutoSize = true };
+            var cancel = new Button { Text = "Cancel", MinimumSize = new Size(80, 0), AutoSize = true };
+            cancel.Click += (s, e) => Close(); // shown modeless, so DialogResult alone would not close it
             var ok = new Button { Text = "OK", MinimumSize = new Size(80, 0), AutoSize = true };
             ok.Click += (s, e) => { Save(); Close(); };
             buttons.Controls.Add(cancel);
@@ -87,7 +88,7 @@ namespace TabTip7
         static TableLayoutPanel AddPage(TabControl tabs, string title)
         {
             var page = new TabPage(title) { Padding = new Padding(8), UseVisualStyleBackColor = true };
-            var grid = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, Dock = DockStyle.Top, BackColor = Color.Transparent };
+            var grid = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top, BackColor = Color.Transparent };
             page.Controls.Add(grid);
             tabs.TabPages.Add(page);
             return grid;
@@ -107,6 +108,11 @@ namespace TabTip7
             var pad = new Size(tabs.Width - disp.Width, tabs.Height - disp.Height);
             tabs.MinimumSize = new Size(need.Width + pad.Width + 16, need.Height + pad.Height + 16);
             base.OnLoad(e);
+
+            // The size changed after StartPosition placed the window, so center it again.
+            PerformLayout();
+            Rectangle wa = Display.WorkArea;
+            Location = new Point(wa.Left + Math.Max(0, (wa.Width - Width) / 2), wa.Top + Math.Max(0, (wa.Height - Height) / 2));
         }
 
         static Label Caption(string text)
@@ -118,7 +124,7 @@ namespace TabTip7
         {
             var c = new CheckBox { Text = text, Checked = value, AutoSize = true, Anchor = AnchorStyles.Left };
             g.Controls.Add(c);
-            g.SetColumnSpan(c, 3);
+            g.SetColumnSpan(c, 2);
             return c;
         }
 
@@ -129,8 +135,18 @@ namespace TabTip7
             c.Items.AddRange(items);
             c.SelectedIndex = selected;
             g.Controls.Add(c);
-            g.SetColumnSpan(c, 2);
             return c;
+        }
+
+        /// <summary>An input control with its unit label right after it, in the grid's second column.</summary>
+        static Label AddWithUnit(TableLayoutPanel g, Control input, string unit)
+        {
+            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, Anchor = AnchorStyles.Left };
+            var text = new Label { Text = unit, AutoSize = true, MaximumSize = new Size(220, 0), Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 3, 3) };
+            row.Controls.Add(input);
+            row.Controls.Add(text);
+            g.Controls.Add(row);
+            return text;
         }
 
         static NumericUpDown AddNumber(TableLayoutPanel g, string label, decimal min, decimal max, int decimals, double value, string unit)
@@ -146,8 +162,7 @@ namespace TabTip7
                 Value = Math.Max(min, Math.Min(max, (decimal)value)),
                 TextAlign = HorizontalAlignment.Right
             };
-            g.Controls.Add(n);
-            g.Controls.Add(Caption(unit));
+            AddWithUnit(g, n, unit);
             return n;
         }
 
@@ -166,10 +181,8 @@ namespace TabTip7
                 AutoSize = false,
                 Height = 32
             };
-            var text = Caption(t.Value + " " + unit);
+            Label text = AddWithUnit(g, t, t.Value + " " + unit);
             t.ValueChanged += (s, e) => text.Text = t.Value + " " + unit;
-            g.Controls.Add(t);
-            g.Controls.Add(text);
             return t;
         }
 
