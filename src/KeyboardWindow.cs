@@ -46,6 +46,9 @@ namespace TabTip7
         DibSurface baseLayer;         // every key and button at rest, reused until the labels or size change
         bool dirty = true, baseDirty = true;
         bool toolsMenuOpen;           // the Tools button stays pressed while its menu is up
+        float closeGlow;              // 0..1, fades in while the close button is hovered or pressed
+        long lastTick;
+        const float CloseGlowFadeMs = 150;
         bool baseShift, baseCaps, baseFn;
         bool capsOn, fnOn, trackingMouse;
         KeyDef hoverKey, repeatKey;
@@ -119,6 +122,7 @@ namespace TabTip7
         public void HideWindow()
         {
             ReleaseAll();
+            closeGlow = 0;
             Native.ShowWindow(Handle, Native.SW_HIDE);
             timer.Stop();
         }
@@ -557,6 +561,15 @@ namespace TabTip7
         void OnTick(object sender, EventArgs e)
         {
             long now = Clock.Now;
+            float dt = lastTick == 0 ? 0 : now - lastTick;
+            lastTick = now;
+            float glowTarget = hoverBtn == Btn.Close || BtnPressed(Btn.Close) ? 1f : 0f;
+            if (closeGlow != glowTarget)
+            {
+                float step = Math.Max(dt, 1) / CloseGlowFadeMs;
+                closeGlow = glowTarget > closeGlow ? Math.Min(glowTarget, closeGlow + step) : Math.Max(glowTarget, closeGlow - step);
+                Invalidate();
+            }
             if (repeatKey != null && now >= nextRepeat)
             {
                 SendKey(repeatKey, false);
@@ -623,7 +636,7 @@ namespace TabTip7
             surface.CopyFrom(baseLayer);
             using (var g = NewGraphics(surface))
             {
-                if (hoverBtn != Btn.None || pointerBtns.Count > 0 || toolsMenuOpen)
+                if (hoverBtn != Btn.None || pointerBtns.Count > 0 || toolsMenuOpen || closeGlow > 0)
                 {
                     g.SetClip(new Rectangle(0, 0, c.Width, BtnRect(Btn.Pen).Bottom + Assets.S(4)));
                     g.Clear(Color.Transparent);
@@ -712,6 +725,13 @@ namespace TabTip7
             int closeState = pressed(Btn.Close) ? 2 : hover == Btn.Close ? 1 : 0;
             Bitmap closeBg = Assets.Get("Toolbar_CloseButton"), closeX = Assets.Dpi("Toolbar_CloseGlyph");
             int i6 = Assets.S(6);
+            if (!atRest && closeGlow > 0)
+            {
+                // The glow's clear middle (10, 8, 9, 9 px from its edges) sits just inside the button.
+                Bitmap glow = Assets.Get("Toolbar_CloseButtonGlow");
+                var glowRect = Rectangle.FromLTRB(close.Left - Assets.S(8), close.Top - Assets.S(7), close.Right + Assets.S(7), close.Bottom + Assets.S(8));
+                Assets.DrawNine(g, glow, new Rectangle(0, 0, glow.Width, glow.Height), glowRect, 10, 8, 9, 9, closeGlow, Assets.Scale);
+            }
             Assets.DrawNine(g, closeBg, Assets.State(closeBg, closeState, 4), close, i6, i6, i6, i6);
             Assets.DrawCentered(g, closeX, Assets.State(closeX, closeState, 4), close, 1f);
         }
