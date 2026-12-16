@@ -190,8 +190,8 @@ namespace TabTip7
             this.swapPen = swapPen;
             Log.Write("---- start");
             Func<string, SpriteStrip> load = n => new SpriteStrip(Assets.Get(n));
-            touchSet = new FeedbackSet { Tap = load("UIHub_2270"), DoubleTap = load("UIHub_2272"), Hold = load("UIHub_2273"), HoldDone = load("UIHub_2271") };
-            penSet = new FeedbackSet { Tap = load("UIHub_261"), DoubleTap = load("UIHub_262"), Hold = load("UIHub_264"), HoldDone = load("UIHub_263") };
+            touchSet = new FeedbackSet { Tap = load("Feedback_Touch_Tap"), DoubleTap = load("Feedback_Touch_DoubleTap"), Hold = load("Feedback_Touch_Hold"), HoldDone = load("Feedback_Touch_HoldDone") };
+            penSet = new FeedbackSet { Tap = load("Feedback_Pen_Tap"), DoubleTap = load("Feedback_Pen_DoubleTap"), Hold = load("Feedback_Pen_Hold"), HoldDone = load("Feedback_Pen_HoldDone") };
 
             animator = new Animator();
             feedback = new TouchFeedback(animator, touchSet, penSet);

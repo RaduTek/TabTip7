@@ -97,8 +97,17 @@ namespace TabTip7
             return region;
         }
 
-        /// <summary>TipRes resource that has 4 consecutive IDs, one per DPI.</summary>
-        public static Bitmap TipResDpi(int baseId) { return Get("TipRes_" + (baseId + DpiIndex)); }
+        static readonly string[] DpiSuffixes = { "_96", "_120", "_144", "_192" };
+
+        /// <summary>Name of the per-DPI image <paramref name="baseName"/>_96/_120/_144/_192 for a DPI index (default: the screen's).</summary>
+        public static string DpiName(string baseName, int index = -1)
+        {
+            if (index < 0) index = DpiIndex;
+            return baseName + DpiSuffixes[Math.Max(0, Math.Min(3, index))];
+        }
+
+        /// <summary>The per-DPI image <paramref name="baseName"/> at the screen's DPI.</summary>
+        public static Bitmap Dpi(string baseName) { return Get(DpiName(baseName)); }
 
         public static int S(float v) { return (int)Math.Round(v * Scale); }
 

@@ -206,7 +206,7 @@ namespace TabTip7
             timer.Tick += OnTick;
         }
 
-        Bitmap Image { get { return Assets.TipResDpi(RightSide ? 50132 : 50128); } }
+        Bitmap Image { get { return Assets.Dpi(RightSide ? "EdgeTab_Right" : "EdgeTab_Left"); } }
 
         public int CenterY { get { return Position.Y + Image.Height / 2; } }
 
@@ -291,7 +291,7 @@ namespace TabTip7
             Bitmap img = Image;
             Rectangle wa = Display.WorkArea;
             int w = img.Width, h = img.Height;
-            SetBlurMask("TipRes_" + ((RightSide ? 50044 : 50034) + Assets.DpiIndex));
+            SetBlurMask(Assets.DpiName(RightSide ? "EdgeTab_Right_BlurMask" : "EdgeTab_Left_BlurMask"));
             int peek = Math.Min(w, ShadowWidth(img) + Assets.S(PeekPx));
             int visible = peek + (int)Math.Round((w - peek) * extent);
             int x = RightSide ? wa.Right - visible : wa.Left - (w - visible);
@@ -418,16 +418,17 @@ namespace TabTip7
     internal sealed class HintButton : InteractiveLayeredWindow
     {
         public event Action Activated;
-        public bool Pen;     // TipRes 50640.. is the pen version, 50650.. the touch version
+        public bool Pen;     // Hint_Keyboard_Pen or Hint_Keyboard_Touch
         public bool Larger;  // use the next DPI size up
         Point center;
+
+        int SizeIndex { get { return Assets.DpiIndex + (Larger ? 1 : 0); } } // DpiName clamps to the largest size
 
         Bitmap Image
         {
             get
             {
-                int index = Math.Min(3, Assets.DpiIndex + (Larger ? 1 : 0));
-                return Assets.Get("TipRes_" + ((Pen ? 50640 : 50650) + index));
+                return Assets.Get(Assets.DpiName(Pen ? "Hint_Keyboard_Pen" : "Hint_Keyboard_Touch", SizeIndex));
             }
         }
 
@@ -443,7 +444,7 @@ namespace TabTip7
         void Render()
         {
             Bitmap img = Image;
-            SetBlurMask(Pen ? null : "TipRes_" + (50654 + Math.Min(3, Assets.DpiIndex + (Larger ? 1 : 0))));
+            SetBlurMask(Pen ? null : Assets.DpiName("Hint_Keyboard_Touch_BlurMask", SizeIndex));
             Present(img, new Rectangle(0, 0, img.Width, img.Height),
                 center.X - img.Width / 2, center.Y - img.Height / 2, img.Width, img.Height);
         }

@@ -62,9 +62,9 @@ namespace TabTip7
             keys = KeyboardLayouts.Build(iso);
             foreach (var k in keys) state[k] = new KeyState();
             tex = new Bitmap[4][];
-            int[] firstIds = { 15600, 15604, 15608, 15612 };
+            string[] parts = { "Key", "Key_IsoEnterTopLeft", "Key_IsoEnterTopRight", "Key_IsoEnterBottom" };
             for (int i = 0; i < 4; i++)
-                tex[i] = new[] { Assets.Get("tabskb_" + firstIds[i]), Assets.Get("tabskb_" + (firstIds[i] + 1)), Assets.Get("tabskb_" + (firstIds[i] + 2)) };
+                tex[i] = new[] { Assets.Get(parts[i] + "_Normal"), Assets.Get(parts[i] + "_Hover"), Assets.Get(parts[i] + "_Pressed") };
 
             CreateHandle(new CreateParams
             {
@@ -644,7 +644,7 @@ namespace TabTip7
                 DrawToolbar(g, c, true);
                 RectangleF area = KeyArea;
                 foreach (var k in keys) DrawKey(g, k, KeyRects(k, area), 0, false, shift);
-                Bitmap grip = Assets.Get("TipRes_50400");
+                Bitmap grip = Assets.Get("Keyboard_SizeGrip");
                 Assets.DrawCentered(g, grip, new Rectangle(0, 0, grip.Width, grip.Height), GripRect, Assets.Scale);
             }
         }
@@ -658,13 +658,13 @@ namespace TabTip7
             Func<Btn, bool> pressed = b => !atRest && BtnPressed(b);
             // Segmented Pen | Keyboard switch. States: 0 normal, 1 hover/selected, 2 pressed.
             int i4 = Assets.S(4);
-            Bitmap segL = Assets.Get("TipRes_50090"), segR = Assets.Get("TipRes_50092");
+            Bitmap segL = Assets.Get("Toolbar_SegmentLeft"), segR = Assets.Get("Toolbar_SegmentRight");
             int penState = pressed(Btn.Pen) ? 2 : hover == Btn.Pen ? 1 : 0;
             int kbState = pressed(Btn.Keyboard) || hover == Btn.Keyboard ? 2 : 1;
             Assets.DrawNine(g, segL, Assets.State(segL, penState, 3), BtnRect(Btn.Pen), i4, i4, i4, i4);
             Assets.DrawNine(g, segR, Assets.State(segR, kbState, 3), BtnRect(Btn.Keyboard), i4, i4, i4, i4);
             // Icons come in per-DPI sizes, so they're drawn 1:1.
-            Bitmap pen = Assets.TipResDpi(50310), kb = Assets.TipResDpi(50318);
+            Bitmap pen = Assets.Dpi("Toolbar_HandwritingIcon"), kb = Assets.Dpi("Toolbar_KeyboardIcon");
             Assets.DrawCentered(g, pen, Assets.State(pen, hover == Btn.Pen ? 1 : 0, 4), BtnRect(Btn.Pen), 1f);
             Assets.DrawCentered(g, kb, Assets.State(kb, 0, 4), BtnRect(Btn.Keyboard), 1f);
 
@@ -678,7 +678,7 @@ namespace TabTip7
                         if (dx != 0 || dy != 0) g.DrawString("Tools", f, glowBrush, textPos.X + dx, textPos.Y + dy);
             using (var textBrush = new SolidBrush(Color.FromArgb(30, 30, 30)))
                 g.DrawString("Tools", f, textBrush, textPos);
-            Bitmap arrow = Assets.TipResDpi(50230);
+            Bitmap arrow = Assets.Dpi("Toolbar_ToolsArrow");
             int arrowState = pressed(Btn.Tools) ? 2 : hover == Btn.Tools ? 1 : 0;
             Assets.DrawCentered(g, arrow, Assets.State(arrow, arrowState, 3),
                 new RectangleF(tools.X + Assets.S(56), tools.Y, Assets.S(16), tools.Height), 1f);
@@ -686,7 +686,7 @@ namespace TabTip7
             // Close button: 0 normal, 1 hover, 2 pressed.
             Rectangle close = BtnRect(Btn.Close);
             int closeState = pressed(Btn.Close) ? 2 : hover == Btn.Close ? 1 : 0;
-            Bitmap closeBg = Assets.Get("TipRes_50590"), closeX = Assets.TipResDpi(50591);
+            Bitmap closeBg = Assets.Get("Toolbar_CloseButton"), closeX = Assets.Dpi("Toolbar_CloseGlyph");
             int i6 = Assets.S(6);
             Assets.DrawNine(g, closeBg, Assets.State(closeBg, closeState, 4), close, i6, i6, i6, i6);
             Assets.DrawCentered(g, closeX, Assets.State(closeX, closeState, 4), close, 1f);
