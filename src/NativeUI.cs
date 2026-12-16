@@ -88,6 +88,19 @@ namespace TabTip7
         [DllImport("gdi32.dll")] public static extern bool BitBlt(IntPtr hdc, int x, int y, int w, int h, IntPtr src, int sx, int sy, int rop);
         [DllImport("gdi32.dll")] public static extern IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFOHEADER bmi, uint usage, out IntPtr bits, IntPtr section, uint offset);
         [DllImport("dwmapi.dll")] public static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS margins);
+        [DllImport("user32.dll")] public static extern bool UpdateWindow(IntPtr hwnd);
+        [DllImport("gdi32.dll")] public static extern bool GdiFlush();
+        public const int DWMWA_CLOAK = 13; // Windows 8 and later
+        [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+        /// <summary>Hides a window from the screen while it stays "visible" to the system (Windows 8+; no-op before).</summary>
+        public static void Cloak(IntPtr hwnd, bool on)
+        {
+            int v = on ? 1 : 0;
+            try { DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, ref v, 4); }
+            catch (DllNotFoundException) { }
+            catch (EntryPointNotFoundException) { }
+        }
 
         [DllImport("dwmapi.dll")] public static extern int DwmEnableBlurBehindWindow(IntPtr hwnd, ref DWM_BLURBEHIND bb);
         [DllImport("gdi32.dll")] public static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
@@ -168,6 +181,13 @@ namespace TabTip7
         }
 
         public IntPtr DC { get { return memDC; } }
+
+        /// <summary>Copies another surface of the same size into this one, alpha included.</summary>
+        public void CopyFrom(DibSurface other)
+        {
+            NativeUI.BitBlt(memDC, 0, 0, Width, Height, other.memDC, 0, 0, 0x00CC0020 /* SRCCOPY */);
+            NativeUI.GdiFlush(); // finish before GDI+ draws on the bits
+        }
 
         public void BlitTo(IntPtr hdc)
         {

@@ -42,7 +42,10 @@ namespace TabTip7
         readonly Timer timer;
         readonly Bitmap[][] tex; // [shape][normal, hover, pressed]
 
-        DibSurface surface;
+        DibSurface surface;           // what WM_PAINT shows; redrawn only when something changed
+        DibSurface baseLayer;         // every key and button at rest, reused until the labels or size change
+        bool dirty = true, baseDirty = true;
+        bool baseShift, baseCaps, baseFn;
         bool capsOn, fnOn, trackingMouse;
         KeyDef hoverKey, repeatKey;
         Btn hoverBtn;
@@ -89,18 +92,27 @@ namespace TabTip7
 
         public void ShowAt(Rectangle bounds)
         {
-            labels.Refresh();
+            if (labels.Refresh()) baseDirty = true;
             capsOn = (Control.IsKeyLocked(Keys.CapsLock));
-            Native.SetWindowPos(Handle, Native.HWND_TOPMOST, bounds.X, bounds.Y, bounds.Width, bounds.Height,
-                Native.SWP_NOACTIVATE | NativeUI.SWP_SHOWWINDOW);
+            // Size and draw everything while hidden, then show it cloaked until the first paint is
+            // on screen, so the window never appears blank.
+            Native.SetWindowPos(Handle, Native.HWND_TOPMOST, bounds.X, bounds.Y, bounds.Width, bounds.Height, Native.SWP_NOACTIVATE);
+            Render();
+            NativeUI.Cloak(Handle, true);
+            Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0,
+                Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | NativeUI.SWP_SHOWWINDOW);
             ForceActiveFrame();
-            timer.Start();
             Invalidate();
+            NativeUI.UpdateWindow(Handle);
+            NativeUI.Cloak(Handle, false);
+            timer.Start();
         }
 
+        /// <summary>Moves the window and paints the newly uncovered part right away (it's just a copy of the finished frame).</summary>
         public void MoveTo(int x, int y)
         {
             Native.SetWindowPos(Handle, IntPtr.Zero, x, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | NativeUI.SWP_NOZORDER);
+            NativeUI.UpdateWindow(Handle);
         }
 
         public void HideWindow()
@@ -114,6 +126,7 @@ namespace TabTip7
         {
             timer.Dispose();
             if (surface != null) surface.Dispose();
+            if (baseLayer != null) baseLayer.Dispose();
             foreach (var f in fonts.Values) f.Dispose();
             DestroyHandle();
         }
@@ -129,7 +142,12 @@ namespace TabTip7
         /// <summary>The Win7 panel always draws its frame in the focused style.</summary>
         void ForceActiveFrame() { NativeUI.SendMessage(Handle, NativeUI.WM_NCACTIVATE, new IntPtr(1), IntPtr.Zero); }
 
-        void Invalidate() { NativeUI.InvalidateRect(Handle, IntPtr.Zero, false); }
+        /// <summary>The picture changed: redraw it at the next paint.</summary>
+        void Invalidate()
+        {
+            dirty = true;
+            NativeUI.InvalidateRect(Handle, IntPtr.Zero, false);
+        }
 
         void MeasureBorders()
         {
@@ -183,6 +201,7 @@ namespace TabTip7
                     return;
                 case NativeUI.WM_SIZE:
                     MeasureBorders();
+                    baseDirty = true;
                     Invalidate();
                     break;
                 case NativeUI.WM_GETMINMAXINFO:
@@ -524,7 +543,7 @@ namespace TabTip7
             if (now >= nextLabelCheck)
             {
                 nextLabelCheck = now + 500;
-                if (labels.Refresh()) Invalidate();
+                if (labels.Refresh()) { baseDirty = true; Invalidate(); }
             }
             foreach (var st in state.Values)
                 if (now - st.ReleasedAt < PressDecayMs + 30) { Invalidate(); break; }
@@ -539,42 +558,106 @@ namespace TabTip7
             try
             {
                 Size c = ClientSize;
-                if (surface == null || surface.Width != c.Width || surface.Height != c.Height)
-                {
-                    if (surface != null) surface.Dispose();
-                    surface = new DibSurface(c.Width, c.Height);
-                }
-                using (var g = Graphics.FromImage(surface.Bitmap))
-                {
-                    g.Clear(Color.Transparent); // transparent = glass
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-                    g.PixelOffsetMode = PixelOffsetMode.Half;
-                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; // ClearType can't render on alpha
-                    DrawToolbar(g, c);
-                    DrawKeys(g);
-                    Bitmap grip = Assets.Get("TipRes_50400");
-                    Assets.DrawCentered(g, grip, new Rectangle(0, 0, grip.Width, grip.Height), GripRect, Assets.Scale);
-                }
+                if (dirty || surface == null || surface.Width != c.Width || surface.Height != c.Height) Render();
                 surface.BlitTo(hdc);
             }
             finally { NativeUI.EndPaint(Handle, ref ps); }
         }
 
+        static Graphics NewGraphics(DibSurface s)
+        {
+            Graphics g = Graphics.FromImage(s.Bitmap);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; // ClearType can't render on alpha
+            return g;
+        }
+
+        /// <summary>
+        /// Builds the frame: a copy of the at-rest layer, with only the keys and buttons that are
+        /// pressed, fading or hovered drawn again on top.
+        /// </summary>
+        void Render()
+        {
+            Size c = ClientSize;
+            if (surface == null || surface.Width != Math.Max(1, c.Width) || surface.Height != Math.Max(1, c.Height))
+            {
+                if (surface != null) surface.Dispose();
+                if (baseLayer != null) baseLayer.Dispose();
+                surface = new DibSurface(c.Width, c.Height);
+                baseLayer = new DibSurface(c.Width, c.Height);
+                baseDirty = true;
+            }
+            bool shift = latched.ContainsKey(ModGroup.Shift);
+            if (baseDirty || shift != baseShift || capsOn != baseCaps || fnOn != baseFn)
+            {
+                baseShift = shift; baseCaps = capsOn; baseFn = fnOn;
+                RenderBase(c, shift);
+                baseDirty = false;
+            }
+
+            surface.CopyFrom(baseLayer);
+            using (var g = NewGraphics(surface))
+            {
+                if (hoverBtn != Btn.None || pointerBtns.Count > 0)
+                {
+                    g.SetClip(new Rectangle(0, 0, c.Width, BtnRect(Btn.Pen).Bottom + Assets.S(4)));
+                    g.Clear(Color.Transparent);
+                    DrawToolbar(g, c, false);
+                    g.ResetClip();
+                }
+                RectangleF area = KeyArea;
+                long now = Clock.Now;
+                float half = Assets.S(KeyGap) / 2f;
+                foreach (var k in keys)
+                {
+                    float press = PressAmount(k, now);
+                    if (press <= 0 && k != hoverKey) continue;
+                    RectangleF[] r = KeyRects(k, area);
+                    using (var clip = new Region(RectangleF.Inflate(r[0], half, half)))
+                    {
+                        if (r.Length > 1) clip.Union(RectangleF.Inflate(r[1], half, half));
+                        g.SetClip(clip, CombineMode.Replace);
+                    }
+                    g.Clear(Color.Transparent);
+                    DrawKey(g, k, r, press, k == hoverKey, shift);
+                    g.ResetClip();
+                }
+            }
+            dirty = false;
+        }
+
+        void RenderBase(Size c, bool shift)
+        {
+            using (var g = NewGraphics(baseLayer))
+            {
+                g.Clear(Color.Transparent); // transparent = glass
+                DrawToolbar(g, c, true);
+                RectangleF area = KeyArea;
+                foreach (var k in keys) DrawKey(g, k, KeyRects(k, area), 0, false, shift);
+                Bitmap grip = Assets.Get("TipRes_50400");
+                Assets.DrawCentered(g, grip, new Rectangle(0, 0, grip.Width, grip.Height), GripRect, Assets.Scale);
+            }
+        }
+
         bool BtnPressed(Btn b) { return pointerBtns.ContainsValue(b); }
 
-        void DrawToolbar(Graphics g, Size c)
+        /// <summary>Draws the toolbar; <paramref name="atRest"/> ignores hover and pressed states.</summary>
+        void DrawToolbar(Graphics g, Size c, bool atRest)
         {
+            Btn hover = atRest ? Btn.None : hoverBtn;
+            Func<Btn, bool> pressed = b => !atRest && BtnPressed(b);
             // Segmented Pen | Keyboard switch. States: 0 normal, 1 hover/selected, 2 pressed.
             int i4 = Assets.S(4);
             Bitmap segL = Assets.Get("TipRes_50090"), segR = Assets.Get("TipRes_50092");
-            int penState = BtnPressed(Btn.Pen) ? 2 : hoverBtn == Btn.Pen ? 1 : 0;
-            int kbState = BtnPressed(Btn.Keyboard) || hoverBtn == Btn.Keyboard ? 2 : 1;
+            int penState = pressed(Btn.Pen) ? 2 : hover == Btn.Pen ? 1 : 0;
+            int kbState = pressed(Btn.Keyboard) || hover == Btn.Keyboard ? 2 : 1;
             Assets.DrawNine(g, segL, Assets.State(segL, penState, 3), BtnRect(Btn.Pen), i4, i4, i4, i4);
             Assets.DrawNine(g, segR, Assets.State(segR, kbState, 3), BtnRect(Btn.Keyboard), i4, i4, i4, i4);
             // Icons come in per-DPI sizes, so they're drawn 1:1.
             Bitmap pen = Assets.TipResDpi(50310), kb = Assets.TipResDpi(50318);
-            Assets.DrawCentered(g, pen, Assets.State(pen, hoverBtn == Btn.Pen ? 1 : 0, 4), BtnRect(Btn.Pen), 1f);
+            Assets.DrawCentered(g, pen, Assets.State(pen, hover == Btn.Pen ? 1 : 0, 4), BtnRect(Btn.Pen), 1f);
             Assets.DrawCentered(g, kb, Assets.State(kb, 0, 4), BtnRect(Btn.Keyboard), 1f);
 
             // "Tools" with the glass text glow, and its drop-down arrow.
@@ -588,13 +671,13 @@ namespace TabTip7
             using (var textBrush = new SolidBrush(Color.FromArgb(30, 30, 30)))
                 g.DrawString("Tools", f, textBrush, textPos);
             Bitmap arrow = Assets.TipResDpi(50230);
-            int arrowState = BtnPressed(Btn.Tools) ? 2 : hoverBtn == Btn.Tools ? 1 : 0;
+            int arrowState = pressed(Btn.Tools) ? 2 : hover == Btn.Tools ? 1 : 0;
             Assets.DrawCentered(g, arrow, Assets.State(arrow, arrowState, 3),
                 new RectangleF(tools.X + Assets.S(56), tools.Y, Assets.S(16), tools.Height), 1f);
 
             // Close button: 0 normal, 1 hover, 2 pressed.
             Rectangle close = BtnRect(Btn.Close);
-            int closeState = BtnPressed(Btn.Close) ? 2 : hoverBtn == Btn.Close ? 1 : 0;
+            int closeState = pressed(Btn.Close) ? 2 : hover == Btn.Close ? 1 : 0;
             Bitmap closeBg = Assets.Get("TipRes_50590"), closeX = Assets.TipResDpi(50591);
             int i6 = Assets.S(6);
             Assets.DrawNine(g, closeBg, Assets.State(closeBg, closeState, 4), close, i6, i6, i6, i6);
@@ -612,21 +695,13 @@ namespace TabTip7
             return dt < PressDecayMs ? 1f - (float)dt / PressDecayMs : 0f;
         }
 
-        void DrawKeys(Graphics g)
+        void DrawKey(Graphics g, KeyDef k, RectangleF[] r, float press, bool hovered, bool shift)
         {
-            RectangleF area = KeyArea;
-            long now = Clock.Now;
-            bool shift = latched.ContainsKey(ModGroup.Shift);
-            foreach (var k in keys)
-            {
-                RectangleF[] r = KeyRects(k, area);
-                float press = PressAmount(k, now);
-                bool hover = k == hoverKey && press < 1;
-                DrawKeyShape(g, k, r, 0, 1f);
-                if (hover) DrawKeyShape(g, k, r, 1, 1f);
-                if (press > 0) DrawKeyShape(g, k, r, 2, press);
-                DrawLabel(g, k, r[0], press, shift);
-            }
+            bool hover = hovered && press < 1;
+            DrawKeyShape(g, k, r, 0, 1f);
+            if (hover) DrawKeyShape(g, k, r, 1, 1f);
+            if (press > 0) DrawKeyShape(g, k, r, 2, press);
+            DrawLabel(g, k, r[0], press, shift);
         }
 
         void DrawKeyShape(Graphics g, KeyDef k, RectangleF[] r, int stateIndex, float opacity)
