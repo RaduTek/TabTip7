@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
+using System.Xml;
 using Microsoft.Win32;
 
 namespace TabTip7
@@ -12,12 +13,19 @@ namespace TabTip7
     internal static class Log
     {
         public static bool Enabled;
-        static readonly string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TabTip7.log");
+        // Not next to the exe: under ClickOnce that is a per-version cache folder that updates delete.
+        static readonly string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TabTip7");
+        static readonly string path = Path.Combine(dir, "TabTip7.log");
+        static bool dirReady;
 
         public static void Write(string s)
         {
             if (!Enabled) return;
-            try { File.AppendAllText(path, DateTime.Now.ToString("HH:mm:ss.fff ") + s + Environment.NewLine); }
+            try
+            {
+                if (!dirReady) { Directory.CreateDirectory(dir); dirReady = true; }
+                File.AppendAllText(path, DateTime.Now.ToString("HH:mm:ss.fff ") + s + Environment.NewLine);
+            }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
@@ -95,10 +103,92 @@ namespace TabTip7
             {
                 using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunPath))
                 {
-                    if (value) k.SetValue(RunName, "\"" + Application.ExecutablePath + "\"", RegistryValueKind.String);
+                    if (value) k.SetValue(RunName, LogonCommand(), RegistryValueKind.String);
                     else k.DeleteValue(RunName, false);
                 }
             }
+        }
+
+        /// <summary>
+        /// Under ClickOnce, rewrites an enabled logon entry so it goes through the Start menu shortcut.
+        /// Fixes entries written by older builds that pointed at a version folder updates delete.
+        /// </summary>
+        public static void RepairStartOnLogon()
+        {
+            if (AppDomain.CurrentDomain.ActivationContext == null) return;
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunPath, true))
+                {
+                    if (k == null) return;
+                    string old = k.GetValue(RunName) as string;
+                    if (old == null) return;
+                    string cmd = LogonCommand();
+                    if (!string.Equals(old, cmd, StringComparison.OrdinalIgnoreCase))
+                    {
+                        k.SetValue(RunName, cmd, RegistryValueKind.String);
+                        Log.Write("Logon entry updated to " + cmd);
+                    }
+                }
+            }
+            catch (UnauthorizedAccessException ex) { Log.Write("Logon entry repair failed: " + ex.Message); }
+            catch (System.Security.SecurityException ex) { Log.Write("Logon entry repair failed: " + ex.Message); }
+        }
+
+        /// <summary>
+        /// The command for the Run key. A ClickOnce install is started through its .appref-ms shortcut,
+        /// which stays put across updates and launches the current version; anything else by the exe path.
+        /// </summary>
+        static string LogonCommand()
+        {
+            string shortcut = ClickOnceShortcut();
+            // Same form as Windows' own open verb for .appref-ms (ShOpenVerbShortcut %1|%2): rundll32 hands dfshim
+            // the rest of the line as one string, so the path is not quoted, and '|' separates it from the (empty) arguments.
+            if (shortcut != null) return "rundll32.exe dfshim.dll,ShOpenVerbShortcut " + shortcut + "|";
+            return "\"" + Application.ExecutablePath + "\"";
+        }
+
+        /// <summary>The Start menu .appref-ms of this ClickOnce install, or null when not ClickOnce-deployed or not found.</summary>
+        static string ClickOnceShortcut()
+        {
+            ActivationContext ctx = AppDomain.CurrentDomain.ActivationContext;
+            if (ctx == null) return null;
+
+            // The deployment manifest's <description> names the Start menu folder (publisher, optional suite) and file (product).
+            string publisher = null, suite = null, product = null;
+            try
+            {
+                var doc = new XmlDocument();
+                using (var ms = new MemoryStream(ctx.DeploymentManifestBytes)) doc.Load(ms);
+                foreach (XmlNode n in doc.GetElementsByTagName("description", "urn:schemas-microsoft-com:asm.v1"))
+                {
+                    foreach (XmlAttribute a in n.Attributes)
+                    {
+                        if (a.LocalName == "publisher") publisher = a.Value;
+                        else if (a.LocalName == "suiteName") suite = a.Value;
+                        else if (a.LocalName == "product") product = a.Value;
+                    }
+                }
+            }
+            catch (XmlException ex) { Log.Write("Deployment manifest unreadable: " + ex.Message); }
+            if (string.IsNullOrEmpty(product)) return null;
+
+            string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+            string folder = string.IsNullOrEmpty(publisher) ? programs : Path.Combine(programs, publisher);
+            if (!string.IsNullOrEmpty(suite)) folder = Path.Combine(folder, suite);
+            string path = Path.Combine(folder, product + ".appref-ms");
+            if (File.Exists(path)) return path;
+
+            // Names with characters ClickOnce had to replace: look for the file by product name instead.
+            try
+            {
+                foreach (string f in Directory.GetFiles(programs, "*.appref-ms", SearchOption.AllDirectories))
+                    if (string.Equals(Path.GetFileNameWithoutExtension(f), product, StringComparison.OrdinalIgnoreCase)) return f;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            Log.Write("ClickOnce shortcut not found: " + path);
+            return null;
         }
 
         public static int GetInt(string key, int fallback, int min, int max)
@@ -157,6 +247,7 @@ namespace TabTip7
                     return;
                 }
                 Settings.Load();
+                Settings.RepairStartOnLogon();
                 Assets.Init();
 
                 SystemTouchSettings.Disable();
