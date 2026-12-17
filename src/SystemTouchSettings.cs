@@ -93,9 +93,13 @@ namespace TabTip7
             catch (Exception ex) { Log.Write("Could not restore touch keyboard auto-invoke: " + ex.Message); }
         }
 
+        const uint SPIF_SENDCHANGE = 0x2;
+
+        // Broadcast (not saved): otherwise components that cache the setting keep drawing feedback until
+        // something else happens to broadcast a settings change (seen on Windows 8.1).
         static void Set(uint action, uint value)
         {
-            if (!SystemParametersInfoSet(action, 0, (IntPtr)value, 0))
+            if (!SystemParametersInfoSet(action, 0, (IntPtr)value, SPIF_SENDCHANGE))
                 Log.Write("SystemParametersInfo 0x" + action.ToString("X") + " failed: " + Marshal.GetLastWin32Error());
         }
     }

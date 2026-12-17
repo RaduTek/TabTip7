@@ -160,8 +160,9 @@ namespace TabTip7
                 Assets.Init();
 
                 SystemTouchSettings.Disable();
+                WpfTouchFeedback.Disable();
                 try { Application.Run(new TrayContext(mouse, swapPen)); }
-                finally { SystemTouchSettings.Restore(); }
+                finally { WpfTouchFeedback.Restore(); SystemTouchSettings.Restore(); }
             }
         }
     }
@@ -231,6 +232,7 @@ namespace TabTip7
         {
             pen ^= swapPen;
             if (tablet != null) tablet.OnActivity(pen);
+            WpfTouchFeedback.OnContactDown(pt);
             feedback.ContactDown(id, pt, pen);
             if (tablet != null) tablet.SwipeDown(id, pt);
         }

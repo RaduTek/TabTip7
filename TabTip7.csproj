@@ -55,6 +55,8 @@
     <Compile Include="src\TabletController.cs" />
     <Compile Include="src\TouchFeedback.cs" />
     <Compile Include="src\TouchInput.cs" />
+    <Compile Include="src\WispHoldPatch.cs" />
+    <Compile Include="src\WpfTouchFeedback.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Embedded under their bare file names (e.g. Toolbar_CloseButton.png), as Assets.cs expects. -->
